@@ -1,0 +1,452 @@
+{% extends "layout.html" %}
+{% block title %}固定资产 | 资产管理平台{% endblock %}
+
+{% block extra_css %}
+<style>
+.asset-card{transition:all .2s}
+.asset-card:hover{box-shadow:0 8px 24px rgba(0,0,0,.06);border-color:#c7d2fe!important}
+.dashed-add{border:2px dashed #c7d2fe;transition:all .2s;cursor:pointer}
+.dashed-add:hover{background:#eef2ff;border-color:#818cf8}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 概览卡片 -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+    <div class="bg-base-100 rounded-xl border border-base-200 shadow-sm p-5 flex items-start gap-4">
+        <div class="p-3.5 bg-indigo-50 rounded-2xl text-indigo-500 shrink-0"><span class="material-symbols-outlined text-2xl">account_balance</span></div>
+        <div><p class="text-xs text-base-content/50">总资产</p><h3 id="assetGrandTotal" class="text-2xl font-bold mt-1 font-mono">¥0</h3><p id="assetMoM" class="text-[11px] text-base-content/40 mt-1.5">较上月 <span class="text-trend-up font-medium ml-1">↑ 0%</span></p></div>
+    </div>
+    <div class="bg-base-100 rounded-xl border border-base-200 shadow-sm p-5 flex items-start gap-4">
+        <div class="p-3.5 bg-emerald-50 rounded-2xl text-emerald-500 shrink-0"><span class="material-symbols-outlined text-2xl">home</span></div>
+        <div><p class="text-xs text-base-content/50">固定资产</p><h3 id="propCountCard" class="text-2xl font-bold mt-1"><span id="propCountBig">0</span> <span class="text-lg font-normal">项</span></h3><p id="propValueCard" class="text-[11px] text-base-content/40 mt-1.5">总价值 <span class="text-trend-up font-medium ml-1">¥0</span></p></div>
+    </div>
+    <div class="bg-base-100 rounded-xl border border-base-200 shadow-sm p-5 flex items-start gap-4">
+        <div class="p-3.5 bg-amber-50 rounded-2xl text-amber-500 shrink-0"><span class="material-symbols-outlined text-2xl">stadia_controller</span></div>
+        <div><p class="text-xs text-base-content/50">收藏品</p><h3 id="colCountCard" class="text-2xl font-bold mt-1"><span id="colCountBig">0</span> <span class="text-lg font-normal">件</span></h3><p id="colValueCard" class="text-[11px] text-base-content/40 mt-1.5">总价值 <span class="text-base-content/60 font-medium ml-1">¥0</span></p></div>
+    </div>
+    <div class="bg-base-100 rounded-xl border border-base-200 shadow-sm p-5 flex items-start gap-4">
+        <div class="p-3.5 bg-rose-50 rounded-2xl text-rose-500 shrink-0"><span class="material-symbols-outlined text-2xl">credit_card</span></div>
+        <div><p class="text-xs text-base-content/50">贷款总额</p><h3 id="loanTotal" class="text-2xl font-bold mt-1 font-mono">¥0</h3><p class="text-[11px] text-base-content/40 mt-1.5">固定资产贷款余额</p></div>
+    </div>
+</section>
+
+<!-- 控制栏 -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div class="flex items-center bg-base-100 p-1 rounded-lg border border-base-200 shadow-sm">
+        <button class="tab-btn px-5 py-1.5 bg-primary text-white rounded-lg text-xs font-medium" data-tab="all" onclick="switchAssetTab('all',this)">全部 (<span id="allCount">0</span>)</button>
+        <button class="tab-btn px-5 py-1.5 text-base-content/50 hover:text-base-content text-xs font-medium" data-tab="fixed" onclick="switchAssetTab('fixed',this)">固定资产 (<span id="fixedTabCount">0</span>)</button>
+        <button class="tab-btn px-5 py-1.5 text-base-content/50 hover:text-base-content text-xs font-medium" data-tab="collectible" onclick="switchAssetTab('collectible',this)">收藏品 (<span id="colTabCount">0</span>)</button>
+    </div>
+    <div class="flex items-center gap-3">
+        <button class="btn btn-ghost btn-xs gap-1 text-base-content/40 hover:text-base-content" onclick="seedAssets()"><span class="material-symbols-outlined" style="font-size:14px">auto_fix_high</span>示例</button>
+        <button class="btn btn-xs gap-1 text-white shadow-sm" style="background:#4f46e5" onclick="openAssetModal('property')"><span class="material-symbols-outlined" style="font-size:16px">add</span>新增资产</button>
+    </div>
+</div>
+
+<!-- 资产卡片网格 -->
+<div id="assetGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- JS渲染 -->
+</div>
+
+<!-- 统一资产弹窗 -->
+<dialog id="assetModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box max-w-lg p-0 rounded-2xl overflow-hidden shadow-2xl">
+        <div class="relative bg-gradient-to-r from-indigo-50 to-white px-6 pt-5 pb-4 border-b border-base-200">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 id="assetModalTitle" class="font-bold text-base text-base-content">新增资产</h3>
+                    <p class="text-[11px] text-base-content/40 mt-0.5">填写资产信息</p>
+                </div>
+                <form method="dialog"><button class="btn btn-ghost btn-xs btn-square text-base-content/30 hover:text-base-content"><span class="material-symbols-outlined">close</span></button></form>
+            </div>
+            <div class="flex bg-base-200/50 p-1 rounded-lg">
+                <button class="asset-type-btn flex-1 py-2 px-4 rounded-lg text-xs font-semibold transition-all" data-type="fixed" onclick="switchAssetType('fixed')">
+                    <span class="material-symbols-outlined align-middle text-base mr-1">home_work</span>固定资产
+                </button>
+                <button class="asset-type-btn flex-1 py-2 px-4 rounded-lg text-xs font-semibold transition-all text-base-content/50" data-type="collectible" onclick="switchAssetType('collectible')">
+                    <span class="material-symbols-outlined align-middle text-base mr-1">stadia_controller</span>收藏品
+                </button>
+            </div>
+        </div>
+
+        <div class="px-6 py-4 space-y-4 max-h-[50vh] overflow-y-auto">
+            <input type="hidden" id="assetEditId" value="">
+            <input type="hidden" id="assetType" value="fixed">
+
+            <!-- 固定资产表单 -->
+            <div id="fixedFields">
+                <div>
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">基本信息</p>
+                    <div class="space-y-3">
+                        <input id="assetName" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="资产名称 *">
+                        <input id="assetDesc" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="地址 / 车牌 / 描述">
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">财务信息</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="text-[11px] text-base-content/40 mb-1 block">买入价格</label><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/30 font-medium">¥</span><input id="assetBuy" class="w-full pl-7 pr-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="0.00" type="number" step="0.01"></div></div>
+                        <div><label class="text-[11px] text-base-content/40 mb-1 block">当前估值</label><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/30 font-medium">¥</span><input id="assetVal" class="w-full pl-7 pr-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="0.00" type="number" step="0.01"></div></div>
+                    </div>
+                    <div class="mt-3"><label class="text-[11px] text-base-content/40 mb-1 block">贷款余额</label><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/30 font-medium">¥</span><input id="assetLoan" class="w-full pl-7 pr-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="0.00" type="number" step="0.01"></div></div>
+                </div>
+                <div class="mt-4">
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">其他</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><input id="assetArea" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="面积 (㎡)" type="number" step="0.01"></div>
+                        <div>
+                            <button type="button" id="assetDateBtn" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm text-left flex items-center justify-between gap-2 hover:border-indigo-400 transition-all" onclick="openDatePicker('assetDate')">
+                                <span id="assetDateText" class="text-base-content/60">选择日期</span>
+                                <span class="material-symbols-outlined text-base text-base-content/30">calendar_month</span>
+                            </button>
+                            <input type="hidden" id="assetDate" value="">
+                        </div>
+                    </div>
+                    <input id="assetNotes" class="w-full mt-3 px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="备注">
+                </div>
+            </div>
+
+            <!-- 收藏品表单 -->
+            <div id="collectibleFields" class="hidden">
+                <div>
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">基本信息</p>
+                    <div class="space-y-3">
+                        <input id="colName" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="收藏品名称 *">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="dropdown w-full">
+                                <button type="button" id="colCategoryBtn" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm text-left flex items-center justify-between gap-2 hover:border-indigo-400 transition-all" onclick="toggleDropdown('colCategory')">
+                                    <span id="colCategoryText" class="text-base-content/60">选择分类</span>
+                                    <span class="material-symbols-outlined text-base text-base-content/30">unfold_more</span>
+                                </button>
+                                <input type="hidden" id="colCategory" value="">
+                                <ul id="colCategoryMenu" class="hidden absolute z-[9999] mt-1 bg-base-100 border border-base-200 rounded-xl shadow-xl p-1.5 w-full min-w-[160px]" style="left:0">
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="" onclick="selectOption('colCategory','','选择分类')">选择分类</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="手办" onclick="selectOption('colCategory','手办','手办')">手办</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="模型" onclick="selectOption('colCategory','模型','模型')">模型</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="盲盒" onclick="selectOption('colCategory','盲盒','盲盒')">盲盒</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="雕像" onclick="selectOption('colCategory','雕像','雕像')">雕像</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="毛绒玩具" onclick="selectOption('colCategory','毛绒玩具','毛绒玩具')">毛绒玩具</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="周边" onclick="selectOption('colCategory','周边','周边')">周边</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="艺术品" onclick="selectOption('colCategory','艺术品','艺术品')">艺术品</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="其他" onclick="selectOption('colCategory','其他','其他')">其他</li>
+                                </ul>
+                            </div>
+                            <div class="dropdown w-full">
+                                <button type="button" id="colConditionBtn" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm text-left flex items-center justify-between gap-2 hover:border-indigo-400 transition-all" onclick="toggleDropdown('colCondition')">
+                                    <span id="colConditionText" class="text-base-content/60">品相</span>
+                                    <span class="material-symbols-outlined text-base text-base-content/30">unfold_more</span>
+                                </button>
+                                <input type="hidden" id="colCondition" value="">
+                                <ul id="colConditionMenu" class="hidden absolute z-[9999] mt-1 bg-base-100 border border-base-200 rounded-xl shadow-xl p-1.5 w-full min-w-[140px]" style="left:0">
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="" onclick="selectOption('colCondition','','品相')">--</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="全新" onclick="selectOption('colCondition','全新','全新')">全新</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="完美" onclick="selectOption('colCondition','完美','完美')">完美</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="良好" onclick="selectOption('colCondition','良好','良好')">良好</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="一般" onclick="selectOption('colCondition','一般','一般')">一般</li>
+                                    <li class="px-3 py-2 text-sm rounded-lg hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-all" data-value="有瑕疵" onclick="selectOption('colCondition','有瑕疵','有瑕疵')">有瑕疵</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">详细信息</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <input id="colSeries" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="系列">
+                        <input id="colCharacter" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="角色名">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mt-3">
+                        <input id="colBrand" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="品牌 / 厂商">
+                        <input id="colScale" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="比例 (如 1/7)">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mt-3">
+                        <div><label class="text-[11px] text-base-content/40 mb-1 block">数量</label><input id="colQty" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" type="number" value="1"></div>
+                        <div class="flex items-end pb-2"><label class="flex items-center gap-2 cursor-pointer"><input id="colLimited" type="checkbox" class="checkbox checkbox-sm rounded border-base-300"><span class="text-xs text-base-content/60">限量版</span></label></div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">财务信息</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="text-[11px] text-base-content/40 mb-1 block">购入价格</label><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/30 font-medium">¥</span><input id="colBuy" class="w-full pl-7 pr-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="0.00" type="number" step="0.01"></div></div>
+                        <div><label class="text-[11px] text-base-content/40 mb-1 block">当前估值</label><div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-base-content/30 font-medium">¥</span><input id="colVal" class="w-full pl-7 pr-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="0.00" type="number" step="0.01"></div></div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <p class="text-[10px] font-semibold text-base-content/30 uppercase tracking-wider mb-2.5">其他</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <input id="colStorage" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="存放位置">
+                        <div>
+                            <button type="button" id="colDateBtn" class="w-full px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm text-left flex items-center justify-between gap-2 hover:border-indigo-400 transition-all" onclick="openDatePicker('colDate')">
+                                <span id="colDateText" class="text-base-content/60">选择日期</span>
+                                <span class="material-symbols-outlined text-base text-base-content/30">calendar_month</span>
+                            </button>
+                            <input type="hidden" id="colDate" value="">
+                        </div>
+                    </div>
+                    <input id="colNotes" class="w-full mt-3 px-3.5 py-2.5 bg-base-200/50 border border-base-200 rounded-xl text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all" placeholder="备注">
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 py-4 border-t border-base-200 bg-base-100 flex justify-end gap-3">
+            <form method="dialog"><button class="px-5 py-2.5 text-sm font-medium text-base-content/50 hover:text-base-content rounded-xl hover:bg-base-200 transition-all">取消</button></form>
+            <button class="px-6 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 active:scale-[0.97] shadow-lg shadow-indigo-200 transition-all flex items-center gap-2" onclick="saveAsset()">
+                <span class="material-symbols-outlined" style="font-size:16px">check_circle</span>确认添加
+            </button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<!-- 日历选择弹窗 -->
+<dialog id="datePickerModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box max-w-xs p-4 rounded-2xl">
+        <div class="flex items-center justify-between mb-3">
+            <button class="btn btn-ghost btn-xs btn-square" onclick="dateCalNav(-1)"><span class="material-symbols-outlined" style="font-size:16px">chevron_left</span></button>
+            <span id="datePickerTitle" class="text-sm font-bold">2026年6月</span>
+            <button class="btn btn-ghost btn-xs btn-square" onclick="dateCalNav(1)"><span class="material-symbols-outlined" style="font-size:16px">chevron_right</span></button>
+        </div>
+        <table class="calendar w-full text-center text-xs" id="datePickerTable">
+            <thead><tr class="text-base-content/40"><th>日</th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th></tr></thead>
+            <tbody id="datePickerBody"></tbody>
+        </table>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endblock %}
+
+{% block extra_js %}
+var propData=[], vehData=[], colData=[], currentTab='all';
+
+function fmt(n){return '¥'+(n||0).toLocaleString('zh-CN',{minFraction:0})}
+
+function loadAll(){
+    fetch('/api/properties').then(function(r){return r.json()}).then(function(j){propData=j.data||[];renderGrid()});
+    fetch('/api/vehicles').then(function(r){return r.json()}).then(function(j){vehData=j.data||[];renderGrid()});
+    fetch('/api/collectibles?user_id=1').then(function(r){return r.json()}).then(function(j){colData=j||[];renderGrid()});
+}
+
+function renderGrid(){
+    var pv=0,pn=0,vv=0,vn=0,cv=0,cn=0,loan=0;
+    propData.forEach(function(p){pv+=p.current_value||0;pn++;loan+=p.mortgage_balance||0});
+    vehData.forEach(function(v){vv+=v.current_value||0;vn++;loan+=v.loan_balance||0});
+    colData.forEach(function(c){cv+=c.current_value||0;cn++});
+    var total=pv+vv+cv;
+    document.getElementById('assetGrandTotal').textContent=fmt(total);
+    document.getElementById('assetMoM').innerHTML='较上月 <span class="text-trend-up font-medium ml-1">\u2191 '+((total)/1000).toFixed(1)+'%</span>';
+    document.getElementById('propCountCard').innerHTML='<span id="propCountBig">'+(pn+vn)+'</span> <span class="text-lg font-normal">\u9879</span>';
+    document.getElementById('propValueCard').innerHTML='\u603b\u4ef7\u503c <span class="text-trend-up font-medium ml-1">'+fmt(pv+vv)+'</span>';
+    document.getElementById('colCountCard').innerHTML='<span id="colCountBig">'+cn+'</span> <span class="text-lg font-normal">\u4ef6</span>';
+    document.getElementById('colValueCard').innerHTML='\u603b\u4ef7\u503c <span class="text-base-content/60 font-medium ml-1">'+fmt(cv)+'</span>';
+    document.getElementById('loanTotal').textContent=fmt(loan);
+    document.getElementById('allCount').textContent=pn+vn+cn;
+    document.getElementById('fixedTabCount').textContent=pn+vn;
+    document.getElementById('colTabCount').textContent=cn;
+
+    var all=[];
+    propData.forEach(function(p){all.push({type:'property',id:p.id,name:p.name,desc:p.address||p.notes||'',val:p.current_value,buy:p.purchase_price,ext:p.area?p.area+' m\u00b2':'',date:p.purchase_date,loan:p.mortgage_balance||0,appr:p.current_value&&p.purchase_price?((p.current_value-p.purchase_price)/p.purchase_price*100).toFixed(2):0})});
+    vehData.forEach(function(v){all.push({type:'vehicle',id:v.id,name:v.name,desc:v.license_plate||v.notes||'',val:v.current_value,buy:v.purchase_price,ext:'--',date:v.purchase_date,loan:v.loan_balance||0,appr:v.current_value&&v.purchase_price?((v.current_value-v.purchase_price)/v.purchase_price*100).toFixed(2):0})});
+    colData.forEach(function(c){all.push({type:'collectible',id:c.id,name:c.name,desc:c.series||c.character_name||'',val:c.current_value,buy:c.purchase_price,ext:c.category||'',date:'',loan:0,appr:c.current_value&&c.purchase_price?((c.current_value-c.purchase_price)/c.purchase_price*100).toFixed(2):0})});
+
+    var filtered=all;
+    if(currentTab==='fixed')filtered=all.filter(function(a){return a.type==='property'||a.type==='vehicle'});
+    else if(currentTab==='collectible')filtered=all.filter(function(a){return a.type==='collectible'});
+
+    var el=document.getElementById('assetGrid');
+    el.innerHTML=filtered.map(function(a){
+        var isPos=a.appr>=0;
+        var catCls,catTxt,imgs;
+        if(a.type==='property'){catCls='bg-indigo-50 text-indigo-500';catTxt='\u623f\u4ea7';imgs='domain'}
+        else if(a.type==='vehicle'){catCls='bg-blue-50 text-blue-500';catTxt='\u8f66\u8f86';imgs='directions_car'}
+        else{catCls='bg-amber-50 text-amber-500';catTxt='\u6536\u85cf\u54c1';imgs='stadia_controller'}
+        return '<div class="asset-card bg-base-100 rounded-xl border border-base-200 shadow-sm overflow-hidden group"><div class="p-4"><div class="flex items-start gap-3 mb-3"><div class="w-12 h-12 rounded-lg bg-base-200 flex items-center justify-center text-base-content/40 shrink-0"><span class="material-symbols-outlined text-2xl">'+imgs+'</span></div><div class="flex-1 min-w-0"><h4 class="font-bold text-sm truncate">'+a.name+'</h4><p class="text-[10px] text-base-content/40 truncate">'+(a.desc||'--')+'</p><div class="mt-1"><span class="text-[10px] px-1.5 py-0.5 rounded '+catCls+'">'+catTxt+'</span></div></div>'+
+        '<button class="btn btn-ghost btn-xs btn-square text-base-content/20 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity" onclick="event.stopPropagation();delAsset(\''+a.type+'\','+a.id+')"><span class="material-symbols-outlined" style="font-size:15px">delete</span></button></div>'+
+        '<div class="flex justify-between items-end mb-3"><span class="text-[10px] text-base-content/40">\u5f53\u524d\u4f30\u503c</span><p class="text-lg font-bold font-mono">'+(a.val>99999?fmt(Math.round(a.val/10000))+'<span class="text-xs font-normal">\u4e07</span>':'<span class="text-xs font-normal ml-0.5">\u00a5</span>'+fmt(a.val))+'</p></div>'+
+        '<div class="grid grid-cols-2 gap-2 pt-3 border-t border-base-100 text-[10px]"><div><p class="text-base-content/40">\u8d2d\u4e70\u4ef7</p><p class="font-semibold">'+fmt(a.buy)+'</p></div><div><p class="text-base-content/40">'+(a.type==='collectible'?'\u5206\u7c7b':'\u9762\u79ef')+'</p><p class="font-semibold">'+(a.ext||'--')+'</p></div></div>'+
+        '<div class="flex justify-between items-center text-[10px] mt-2"><span class="text-base-content/40">'+(a.date?a.date.slice(0,7):'--')+'</span><span class="'+(isPos?'text-trend-up':'text-trend-down')+' font-medium">'+(isPos?'\u2191 ':'\u2193 ')+Math.abs(a.appr)+'%</span></div></div></div>';
+    }).join('');
+
+    el.innerHTML+='<div class="dashed-add bg-base-100 rounded-xl flex flex-col items-center justify-center min-h-[220px]" onclick="openAssetModal(\'fixed\')"><div class="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm text-indigo-300 hover:text-primary transition-colors"><span class="material-symbols-outlined text-2xl">add</span></div><p class="font-bold text-sm mt-3 text-base-content/60">\u65b0\u589e\u8d44\u4ea7</p><p class="text-[10px] text-base-content/40 mt-1">\u6dfb\u52a0\u56fa\u5b9a\u8d44\u4ea7\u6216\u6536\u85cf\u54c1</p></div>';
+}
+
+function switchAssetTab(tab,btn){
+    currentTab=tab;
+    document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('bg-primary','text-white');b.classList.add('text-base-content/50')});
+    if(btn){btn.classList.add('bg-primary','text-white');btn.classList.remove('text-base-content/50')}
+    renderGrid();
+}
+
+function delAsset(type,id){
+    if(!confirm('\u786e\u8ba4\u5220\u9664\uff1f'))return;
+    var api=type==='collectible'?'collectibles/'+id:(type==='property'?'properties/':'vehicles/')+id;
+    fetch('/api/'+api,{method:'DELETE'}).then(function(){loadAll()});
+}
+
+function switchAssetType(type){
+    document.getElementById('assetType').value=type;
+    document.querySelectorAll('.asset-type-btn').forEach(function(b){
+        if(b.dataset.type===type){
+            b.classList.add('bg-white','text-indigo-600','shadow-sm');
+            b.classList.remove('text-base-content/50');
+        } else {
+            b.classList.remove('bg-white','text-indigo-600','shadow-sm');
+            b.classList.add('text-base-content/50');
+        }
+    });
+    document.getElementById('assetModalTitle').textContent=type==='fixed'?'\u6dfb\u52a0\u56fa\u5b9a\u8d44\u4ea7':'\u6dfb\u52a0\u6536\u85cf\u54c1';
+    document.getElementById('fixedFields').style.display=type==='fixed'?'block':'none';
+    document.getElementById('collectibleFields').style.display=type==='collectible'?'block':'none';
+}
+
+function openAssetModal(type){
+    ['assetName','assetDesc','assetArea','assetBuy','assetVal','assetLoan',
+     'colName','colSeries','colCharacter','colBrand','colScale','colBuy','colVal','colStorage','colNotes'
+    ].forEach(function(id){var el=document.getElementById(id);if(el)el.value=''});
+    // 重置日期和下拉
+    ['assetDate','colDate'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';var txt=document.getElementById(id+'Text');if(txt){txt.textContent='选择日期';txt.className='text-base-content/60'}});
+    ['colCategory','colCondition'].forEach(function(id){document.getElementById(id).value='';var txt=document.getElementById(id+'Text');if(txt){txt.textContent=id==='colCategory'?'选择分类':'品相';txt.className='text-base-content/60'}});
+    document.getElementById('colQty').value=1;
+    document.getElementById('colLimited').checked=false;
+    document.getElementById('assetEditId').value='';
+    document.getElementById('assetDate').value=new Date().toISOString().slice(0,10);
+    document.getElementById('colDate').value=new Date().toISOString().slice(0,10);
+    switchAssetType(type||'fixed');
+    document.getElementById('assetModal').showModal();
+}
+
+function saveAsset(){
+    var type=document.getElementById('assetType').value;
+    var eid=document.getElementById('assetEditId').value;
+    if(type==='fixed'){
+        var name=document.getElementById('assetName').value.trim();
+        if(!name){document.getElementById('assetName').focus();return}
+        var desc=document.getElementById('assetDesc').value;
+        var buy=document.getElementById('assetBuy').value;
+        var val=document.getElementById('assetVal').value;
+        var loan=document.getElementById('assetLoan').value;
+        var area=document.getElementById('assetArea').value;
+        var date=document.getElementById('assetDate').value;
+        var notes=document.getElementById('assetNotes').value;
+        if(area){
+            var qs='name='+encodeURIComponent(name)+(desc?'&address='+encodeURIComponent(desc):'')+'&area='+area+(buy?'&purchase_price='+buy:'')+(val?'&current_value='+val:'')+(loan?'&mortgage_balance='+loan:'')+(date?'&purchase_date='+date:'')+(notes?'&notes='+encodeURIComponent(notes):'');
+            fetch('/api/properties'+(eid?'/'+eid:'')+'?'+qs,{method:eid?'PUT':'POST'}).then(function(){document.getElementById('assetModal').close();loadAll()});
+        } else {
+            var qs='name='+encodeURIComponent(name)+(desc?'&license_plate='+encodeURIComponent(desc):'')+(buy?'&purchase_price='+buy:'')+(val?'&current_value='+val:'')+(loan?'&loan_balance='+loan:'')+(date?'&purchase_date='+date:'')+(notes?'&notes='+encodeURIComponent(notes):'');
+            fetch('/api/vehicles'+(eid?'/'+eid:'')+'?'+qs,{method:eid?'PUT':'POST'}).then(function(){document.getElementById('assetModal').close();loadAll()});
+        }
+    } else {
+        var name=document.getElementById('colName').value.trim();
+        if(!name){document.getElementById('colName').focus();return}
+        var cat=document.getElementById('colCategory').value;
+        var cond=document.getElementById('colCondition').value;
+        var series=document.getElementById('colSeries').value;
+        var character=document.getElementById('colCharacter').value;
+        var brand=document.getElementById('colBrand').value;
+        var scale=document.getElementById('colScale').value;
+        var qty=document.getElementById('colQty').value||1;
+        var limited=document.getElementById('colLimited').checked;
+        var buy=document.getElementById('colBuy').value;
+        var val=document.getElementById('colVal').value;
+        var storage=document.getElementById('colStorage').value;
+        var date=document.getElementById('colDate').value;
+        var notes=document.getElementById('colNotes').value;
+        var qs='user_id=1&name='+encodeURIComponent(name)+'&category='+encodeURIComponent(cat||'\u5176\u4ed6')+
+            (series?'&series='+encodeURIComponent(series):'')+
+            (character?'&character_name='+encodeURIComponent(character):'')+
+            (brand?'&brand='+encodeURIComponent(brand):'')+
+            (scale?'&scale='+encodeURIComponent(scale):'')+
+            '&quantity='+qty+'&limited_edition='+limited+
+            (buy?'&purchase_price='+buy:'')+(val?'&current_value='+val:'')+
+            (cond?'&condition='+encodeURIComponent(cond):'')+
+            (storage?'&storage_location='+encodeURIComponent(storage):'')+
+            (date?'&purchase_date='+date:'')+(notes?'&notes='+encodeURIComponent(notes):'');
+        fetch('/api/collectibles?'+qs,{method:'POST'}).then(function(){document.getElementById('assetModal').close();loadAll()});
+    }
+}
+function seedAssets(){fetch('/api/seed_assets',{method:'POST'}).then(function(){loadAll()})}
+
+// ── DaisyUI 日历选择器 ──
+var datePickerTarget=null, datePickerYear=0, datePickerMonth=0;
+
+function openDatePicker(targetId){
+    datePickerTarget=targetId;
+    var d=new Date();
+    datePickerYear=d.getFullYear();
+    datePickerMonth=d.getMonth()+1;
+    renderDatePicker();
+    document.getElementById('datePickerModal').showModal();
+}
+
+function renderDatePicker(){
+    var y=datePickerYear,m=datePickerMonth;
+    document.getElementById('datePickerTitle').textContent=y+'年'+m+'月';
+    var firstDay=new Date(y,m-1,1).getDay(),daysInMonth=new Date(y,m,0).getDate();
+    var td=new Date(),today=td.getFullYear()+'-'+String(td.getMonth()+1).padStart(2,'0')+'-'+String(td.getDate()).padStart(2,'0');
+    var sel=datePickerTarget?document.getElementById(datePickerTarget).value:'';
+    var html='';
+    for(var i=0;i<firstDay;i++)html+='<td></td>';
+    for(var d=1;d<=daysInMonth;d++){
+        var ds=y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+        var isToday=ds===today,isSel=ds===sel;
+        var cls='py-1 rounded-full transition-colors cursor-pointer '+(isSel?'bg-primary text-primary-content font-bold':isToday?'border border-primary font-semibold':'hover:bg-base-200');
+        html+='<td><div class="'+cls+'" onclick="pickDate(\''+ds+'\','+d+')">'+d+'</div></td>';
+        if((firstDay+d)%7===0)html+='</tr><tr>';
+    }
+    document.getElementById('datePickerBody').innerHTML='<tr>'+html+'</tr>';
+}
+
+function dateCalNav(dir){
+    datePickerMonth+=dir;
+    if(datePickerMonth>12){datePickerMonth=1;datePickerYear++}
+    else if(datePickerMonth<1){datePickerMonth=12;datePickerYear--}
+    renderDatePicker();
+}
+
+function pickDate(ds,day){
+    if(datePickerTarget){
+        document.getElementById(datePickerTarget).value=ds;
+        var txt=document.getElementById(datePickerTarget+'Text');
+        if(txt){
+            txt.textContent=parseInt(ds.slice(5,7))+'月'+day+'日';
+            txt.className='text-base-content font-medium';
+        }
+    }
+    document.getElementById('datePickerModal').close();
+}
+
+// ── 自定义下拉菜单 ──
+function toggleDropdown(id){
+    var menu=document.getElementById(id+'Menu');
+    if(menu){
+        var isHidden=menu.classList.contains('hidden');
+        // 关闭其他下拉
+        document.querySelectorAll('[id$=Menu]').forEach(function(m){if(m.id!==id+'Menu')m.classList.add('hidden')});
+        menu.classList.toggle('hidden',!isHidden);
+    }
+}
+
+function selectOption(id,value,label){
+    document.getElementById(id).value=value;
+    var txt=document.getElementById(id+'Text');
+    if(txt){
+        txt.textContent=label||value||'选择...';
+        txt.className='text-base-content font-medium';
+    }
+    document.getElementById(id+'Menu').classList.add('hidden');
+    // 关闭所有下拉
+    document.querySelectorAll('[id$=Menu]').forEach(function(m){m.classList.add('hidden')});
+}
+
+// 点击外部关闭下拉
+document.addEventListener('click',function(e){
+    document.querySelectorAll('[id$=Menu]').forEach(function(m){
+        var btnId=m.id.replace('Menu','Btn');
+        if(!m.classList.contains('hidden')&&!m.contains(e.target)&&!e.target.closest('#'+btnId)){
+            m.classList.add('hidden');
+        }
+    });
+});
+
+loadAll();
+{% endblock %}

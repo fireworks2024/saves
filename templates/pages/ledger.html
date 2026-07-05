@@ -1,0 +1,453 @@
+{% extends "layout.html" %}
+{% block title %}记账 | 资产管理平台{% endblock %}
+
+{% block extra_css %}
+.tx-row{cursor:pointer;transition:all .15s}
+.tx-row:hover{background:rgba(67,24,255,.03)}
+.tx-row:hover .tx-del{opacity:1}
+.tx-del{opacity:0;transition:opacity .15s}
+.cat-chip{cursor:pointer;transition:all .12s;border:1.5px solid transparent}
+.cat-chip.selected{background:#f5f3ff!important;border-color:#4318FF}
+.table-fill tbody tr{height:57px}
+.donut{width:140px;height:140px;border-radius:50%;position:relative;overflow:hidden}
+.donut:before{content:'';position:absolute;inset:22px;background:#fff;border-radius:50%;z-index:1}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 月度概览 -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+    <div class="card border border-base-200 shadow-sm bg-base-100"><div class="card-body p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-[11px] text-base-content/40 font-semibold uppercase tracking-wider">本月收入</p><h2 id="sumIncome" class="text-2xl font-black mt-1 font-mono text-trend-up">¥0</h2><p id="sumIncomePct" class="text-[11px] text-base-content/40 mt-1">较上月 --</p></div>
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 flex items-center justify-center"><span class="material-symbols-outlined text-emerald-500 text-lg">arrow_upward</span></div>
+        </div></div></div>
+    <div class="card border border-base-200 shadow-sm bg-base-100"><div class="card-body p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-[11px] text-base-content/40 font-semibold uppercase tracking-wider">本月支出</p><h2 id="sumExpense" class="text-2xl font-black mt-1 font-mono text-trend-down">¥0</h2><p id="sumExpensePct" class="text-[11px] text-base-content/40 mt-1">较上月 --</p></div>
+            <div class="w-11 h-11 rounded-2xl bg-rose-100 flex items-center justify-center"><span class="material-symbols-outlined text-rose-500 text-lg">arrow_downward</span></div>
+        </div></div></div>
+    <div class="card border border-base-200 shadow-sm bg-base-100"><div class="card-body p-5">
+        <div class="flex items-center justify-between">
+            <div><p class="text-[11px] text-base-content/40 font-semibold uppercase tracking-wider">本月结余</p><h2 id="sumBalance" class="text-2xl font-black mt-1 font-mono">¥0</h2><p id="sumHealth" class="text-[11px] text-base-content/40 mt-1">--</p></div>
+            <div class="w-11 h-11 rounded-2xl bg-indigo-100 flex items-center justify-center"><span class="material-symbols-outlined text-indigo-500 text-lg">wallet</span></div>
+        </div></div></div>
+</div>
+
+<!-- 操作栏 -->
+<div class="flex flex-wrap items-center justify-between mb-4 gap-2">
+    <div class="flex items-center gap-2">
+        <button class="btn btn-ghost btn-xs btn-square" onclick="navMonth(-1)"><span class="material-symbols-outlined" style="font-size:18px">chevron_left</span></button>
+        <span id="monthLabel" class="font-bold text-sm min-w-[90px] text-center">2026年6月</span>
+        <button class="btn btn-ghost btn-xs btn-square" onclick="navMonth(1)"><span class="material-symbols-outlined" style="font-size:18px">chevron_right</span></button>
+        <div class="w-px h-5 bg-base-300 mx-1"></div>
+        <select id="filterCat" class="select select-ghost select-xs text-xs" onchange="txPage=1;loadTx()">
+            <option value="">📋 全部分类</option><option value="food">🍜 餐饮美食</option>
+            <option value="transport">🚗 交通出行</option><option value="shopping">🛒 购物消费</option>
+            <option value="entertainment">🎮 休闲娱乐</option><option value="housing">🏠 居家生活</option>
+            <option value="health">🏥 医疗健康</option><option value="education">📚 教育培训</option>
+            <option value="salary">💰 薪资收入</option><option value="bonus">🎁 奖金分红</option>
+            <option value="investment">📈 投资收益</option>
+        </select>
+    </div>
+    <div class="flex gap-2">
+        <button class="btn btn-xs btn-outline btn-ghost gap-1" onclick="seedTx()"><span class="material-symbols-outlined" style="font-size:14px">auto_fix_high</span>填充示例</button>
+        <button class="btn btn-xs btn-outline gap-1" onclick="document.getElementById('csvFileInput').click()"><span class="material-symbols-outlined" style="font-size:14px">upload_file</span>导入CSV</button>
+        <button class="btn btn-xs btn-outline gap-1" onclick="exportCSV()"><span class="material-symbols-outlined" style="font-size:14px">download</span>导出CSV</button>
+        <button class="btn btn-xs text-white gap-1 shadow-sm" style="background:#4318FF" onclick="openTxModal()"><span class="material-symbols-outlined" style="font-size:16px">add_circle</span>记一笔</button>
+    </div>
+    <input id="csvFileInput" type="file" accept=".csv" class="hidden" onchange="importCSV(this.files[0])">
+</div>
+
+<!-- 主体两栏 -->
+<div class="grid grid-cols-1 lg:grid-cols-10 gap-5">
+    <!-- 左栏：流水表格 7/10 -->
+
+
+    <div class="lg:col-span-7 bg-base-100 rounded-2xl border border-base-200 shadow-sm overflow-hidden flex flex-col h-[650px]">
+
+
+        <div id="tableWrap" class="overflow-x-auto overflow-y-auto flex-1 min-h-0">
+            <table class="table-fill table table-sm w-full">
+                <thead>
+                    <tr class="text-[11px] text-base-content/40 tracking-wider border-b border-base-200">
+                        <th class="pl-4 w-[18%]">日期</th>
+                        <th class="w-[32%]">描述</th>
+                        <th class="w-[22%]">分类</th>
+                        <th class="text-right pr-4 w-[18%]">金额</th>
+                        <th class="w-10"></th>
+                    </tr>
+                </thead>
+                <tbody id="txTableBody"></tbody>
+            </table>
+        </div>
+        <div id="txEmpty" class="hidden flex-col items-center justify-center text-base-content/20 flex-1">
+            <span class="material-symbols-outlined mb-3" style="font-size:48px">receipt_long</span>
+            <p class="text-sm">还没有记账记录</p>
+            <button class="btn btn-ghost btn-xs mt-3 text-primary" onclick="seedTx()">点击填充示例数据</button>
+        </div>
+        <div id="pagination" class="hidden p-2.5 border-t border-base-200 flex items-center justify-center"></div>
+
+
+        
+    </div>
+
+    
+
+    <!-- 右栏：分析 3/10 -->
+    <div class="lg:col-span-3 space-y-4">
+        <div class="card bg-base-100 border border-base-200 shadow-sm rounded-2xl"><div class="card-body p-5">
+            <div class="flex items-center justify-between mb-4"><h3 class="font-bold text-sm">支出分析</h3><span class="text-[10px] text-base-content/40 bg-base-200/50 px-2 py-0.5 rounded-full">本月</span></div>
+            <div class="flex items-center gap-4"><div class="relative w-32 h-32 shrink-0" id="donutContainer"></div>
+            <div class="flex-1 min-w-0" id="pieLegend"></div></div>
+        </div></div>
+        <div class="card bg-base-100 border border-base-200 shadow-sm rounded-2xl"><div class="card-body p-5">
+            <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-sm">预算监控</h3><span class="text-[10px] text-base-content/40 px-2 py-0.5 bg-base-200 rounded-full">月预算 ¥25,000</span></div>
+            <div id="budgetBars"></div>
+        </div></div>
+        <div class="card bg-base-100 border border-base-200 shadow-sm rounded-2xl"><div class="card-body p-4">
+            <h3 class="font-bold text-[11px] text-base-content/40 uppercase tracking-wider mb-3">快捷操作</h3>
+            <div class="grid grid-cols-4 gap-2">
+                <button class="flex flex-col items-center justify-center py-3 px-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 transition-colors gap-1.5" onclick="openTxModal()"><div class="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-indigo-500 shadow-sm"><span class="material-symbols-outlined" style="font-size:16px">add_circle</span></div><span class="text-[10px] font-medium text-slate-700">记一笔</span></button>
+                <button class="flex flex-col items-center justify-center py-3 px-1 rounded-xl bg-blue-50 hover:bg-blue-100 transition-colors gap-1.5"><div class="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-blue-500 shadow-sm"><span class="material-symbols-outlined" style="font-size:16px">file_upload</span></div><span class="text-[10px] font-medium text-slate-700">导入账单</span></button>
+                <button class="flex flex-col items-center justify-center py-3 px-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 transition-colors gap-1.5"><div class="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-emerald-500 shadow-sm"><span class="material-symbols-outlined" style="font-size:16px">tune</span></div><span class="text-[10px] font-medium text-slate-700">预算设置</span></button>
+                <button class="flex flex-col items-center justify-center py-3 px-1 rounded-xl bg-amber-50 hover:bg-amber-100 transition-colors gap-1.5"><div class="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-amber-500 shadow-sm"><span class="material-symbols-outlined" style="font-size:16px">bar_chart</span></div><span class="text-[10px] font-medium text-slate-700">报表中心</span></button>
+            </div>
+        </div></div>
+</div>
+</div>
+
+<!-- CSV 导入弹窗 -->
+<dialog id="csvModal" class="modal">
+  <div class="modal-box max-w-3xl">
+    <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost absolute right-3 top-3">✕</button></form>
+    <h3 class="font-bold text-sm mb-3">📥 导入 CSV</h3>
+    <p class="text-xs text-base-content/40 mb-3">上传 CSV 文件，预览后确认导入。支持的字段：日期、交易对方、描述、分类、金额</p>
+    <div id="csvStatus" class="text-xs mb-2"></div>
+    <div id="csvPreview" class="max-h-80 overflow-y-auto border border-base-200 rounded-lg p-2"></div>
+    <div class="modal-action">
+      <button class="btn btn-ghost btn-sm text-xs" onclick="document.getElementById('csvFileInput').click()">📂 重新选择文件</button>
+      <button id="csvConfirmBtn" class="btn btn-sm text-xs bg-black text-white border-0 hover:bg-gray-800" style="display:none" onclick="confirmCSVImport()">✅ 确认导入</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 记账弹窗 -->
+<dialog id="txModal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box max-w-sm p-0 rounded-2xl overflow-hidden">
+        <div class="p-4 border-b border-base-200 flex justify-between items-center bg-base-200/50"><h3 class="font-bold text-sm">记一笔</h3><form method="dialog"><button class="btn btn-ghost btn-xs btn-square"><span class="material-symbols-outlined">close</span></button></form></div>
+        <div class="p-4 space-y-3">
+            <div class="flex rounded-xl bg-base-200 p-1.5">
+                <button id="btnExpense" class="flex-1 py-2 text-xs font-bold rounded-lg bg-base-100 shadow-sm text-trend-down flex items-center justify-center gap-1 transition-all" onclick="setTxType('expense')"><span class="material-symbols-outlined" style="font-size:16px">shopping_cart</span>支出</button>
+                <button id="btnIncome" class="flex-1 py-2 text-xs font-bold rounded-lg text-base-content/35 flex items-center justify-center gap-1 transition-all" onclick="setTxType('income')"><span class="material-symbols-outlined" style="font-size:16px">payments</span>收入</button>
+            </div>
+            <div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xl text-base-content/25 font-bold">¥</span><input id="txAmount" type="number" step="0.01" class="w-full pl-9 pr-4 py-3 bg-base-200 border-none rounded-xl text-2xl font-black outline-none focus:ring-2 focus:ring-primary/30 focus:bg-base-100 transition-all" placeholder="0.00"></div>
+            <div id="categoryGrid" class="grid grid-cols-4 gap-2"></div>
+            <div class="grid grid-cols-2 gap-2"><input id="txDate" type="date" class="input input-sm input-bordered"><input id="txNotes" class="input input-sm input-bordered" placeholder="备注"></div>
+            <input type="hidden" id="txEditId">
+        </div>
+        <div class="p-4 border-t border-base-200 flex justify-end gap-2 bg-base-200/30">
+            <form method="dialog"><button class="btn btn-sm btn-ghost">取消</button></form>
+            <button class="btn btn-sm text-white shadow-sm" style="background:#4318FF" onclick="saveTx()">保存</button>
+        </div>
+    </div><form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endblock %}
+
+{% block extra_js %}
+var txYear,txMonth,txType='expense',selectedCat='',txAll=[],txPage=1,txPerPage=10;
+
+// 中文分类名 → 英文 key 映射（后端存中文，前端用英文key）
+var CAT_MAP={'餐饮':'food','交通':'transport','购物':'shopping','娱乐':'entertainment','居住':'housing','医疗':'health','教育':'education','日用品':'daily','服饰':'clothing','美容':'beauty','旅行':'travel','通讯':'phone','宠物':'pet','人情':'gift','工资':'salary','奖金':'bonus','投资收益':'investment','兼职':'side','红包':'gift','其他收入':'other'};
+
+var CATS={
+    expense:[
+        {k:'food',n:'餐饮',icon:'restaurant',bg:'bg-orange-100',tc:'text-orange-500'},
+        {k:'transport',n:'交通',icon:'directions_car',bg:'bg-blue-100',tc:'text-blue-500'},
+        {k:'shopping',n:'购物',icon:'shopping_bag',bg:'bg-rose-100',tc:'text-rose-500'},
+        {k:'entertainment',n:'娱乐',icon:'sports_esports',bg:'bg-purple-100',tc:'text-purple-500'},
+        {k:'housing',n:'居住',icon:'cottage',bg:'bg-amber-100',tc:'text-amber-500'},
+        {k:'health',n:'医疗',icon:'medical_services',bg:'bg-green-100',tc:'text-green-500'},
+        {k:'education',n:'教育',icon:'menu_book',bg:'bg-cyan-100',tc:'text-cyan-500'},
+        {k:'daily',n:'日用品',icon:'home_repair_service',bg:'bg-pink-100',tc:'text-pink-500'},
+        {k:'clothing',n:'服饰',icon:'checkroom',bg:'bg-violet-100',tc:'text-violet-500'},
+        {k:'beauty',n:'美容',icon:'spa',bg:'bg-rose-100',tc:'text-rose-500'},
+        {k:'travel',n:'旅行',icon:'flight',bg:'bg-sky-100',tc:'text-sky-500'},
+        {k:'phone',n:'通讯',icon:'cell_tower',bg:'bg-gray-100',tc:'text-gray-500'},
+        {k:'pet',n:'宠物',icon:'pets',bg:'bg-yellow-100',tc:'text-yellow-500'},
+        {k:'gift',n:'人情',icon:'redeem',bg:'bg-red-100',tc:'text-red-500'},
+        {k:'other',n:'其他',icon:'more_horiz',bg:'bg-gray-100',tc:'text-gray-500'},
+    ],
+    income:[
+        {k:'salary',n:'工资',icon:'payments',bg:'bg-emerald-100',tc:'text-emerald-500'},
+        {k:'bonus',n:'奖金',icon:'redeem',bg:'bg-teal-100',tc:'text-teal-500'},
+        {k:'investment',n:'投资',icon:'finance_chip',bg:'bg-indigo-100',tc:'text-indigo-500'},
+        {k:'other',n:'其他',icon:'savings',bg:'bg-gray-100',tc:'text-gray-500'},
+    ]
+};
+
+(function(){var d=new Date();txYear=d.getFullYear();txMonth=d.getMonth()+1;document.getElementById('txDate').value=d.toISOString().slice(0,10);loadTx()})();
+
+function navMonth(d){txMonth+=d;if(txMonth>12){txMonth=1;txYear++}else if(txMonth<1){txMonth=12;txYear--};txPage=1;loadTx()}
+function goToday(){var d=new Date();txYear=d.getFullYear();txMonth=d.getMonth()+1;txPage=1;loadTx()}
+function goPage(p){txPage=p;renderTable();updatePagination()}
+function updateLabel(){document.getElementById('monthLabel').textContent=txYear+'年'+txMonth+'月'}
+
+function loadTx(){
+    updateLabel();
+    fetch('/api/transactions?user_id=1&year='+txYear+'&month='+txMonth+'&limit=999')
+        .then(function(r){return r.json()}).then(function(d){
+            txAll=d||[]; txPage=1;
+            console.log('[loadTx] year='+txYear+' month='+txMonth+' returned='+txAll.length+' rows');
+            renderTable(); renderSidebar(); updatePagination();
+        }).catch(function(e){
+            console.error('[loadTx] fetch failed:', e);
+        });
+}
+
+function getCat(type,catKey){
+    // catKey 可能是英文key("food")、中文名("餐饮")、或未知值
+    var cats=CATS[type]||[];
+    if(!cats.length) return {k:'?',n:'?',icon:'help',bg:'bg-gray-50',tc:'text-gray-400'};
+    // 先在 CAT_MAP 中找英文名→key
+    var key=CAT_MAP[catKey]||null;
+    // 不是中文映射的话，直接当作key用
+    if(!key) key=catKey;
+    // 在分类列表中查找
+    var found=cats.find(function(c){return c.k===key});
+    if(found) return found;
+    // 都找不到，返回最后一项作为兜底
+    return cats[cats.length-1];
+}
+
+function renderTable(){
+    var el=document.getElementById('txTableBody'),selected=document.getElementById('filterCat').value;
+    var filtered=txAll;if(selected)filtered=filtered.filter(function(t){return t.category===selected});
+    var total=filtered.length,totalPages=Math.ceil(total/txPerPage)||1;
+    if(txPage>totalPages)txPage=totalPages;
+    var start=(txPage-1)*txPerPage,pageData=filtered.slice(start,start+txPerPage);
+    // DEBUG
+    console.log('[renderTable] txAll='+txAll.length+' filtered='+filtered.length+' selected="'+selected+'" pageData='+pageData.length+' el='+(el?1:0));
+    var tw=document.getElementById('tableWrap'),te=document.getElementById('txEmpty');
+    if(!pageData.length){
+        el.innerHTML='';
+        if(te){te.classList.remove('hidden');te.style.display='flex'}
+        if(tw){tw.classList.add('hidden');tw.style.display='none'}
+        console.log('[renderTable] empty state shown');
+        return
+    }
+    if(te){te.classList.add('hidden');te.style.display='none'}
+    if(tw){tw.classList.remove('hidden');tw.style.display=''}
+    console.log('[renderTable] tableWrap display='+(tw?tw.style.display:'na')+' class='+(tw?tw.className:'na'));
+    el.innerHTML=pageData.map(function(t,i){
+        try{
+            var cat=getCat(t.tx_type,t.category);
+            if(!cat) console.log('[renderTable] getCat null type='+t.tx_type+' key='+t.category);
+            if(i===0) console.log('[renderTable] row0 cat=',JSON.stringify(cat),'amount='+t.amount,'notes='+(t.notes||'').substring(0,20));
+            var cls=t.tx_type==='income'?'text-trend-up':'text-trend-down';
+            return '<tr class="hover:bg-base-200/30 transition-colors border-b border-base-100 cursor-pointer" onclick="editTx('+t.id+','+t.amount+',\''+t.tx_type+'\',\''+t.category+'\',\''+(t.tx_date||'')+'\',\''+(t.notes||'').replace(/'/g,'').substring(0,40)+'\')">'+
+            '<th class="pl-4 text-xs text-base-content/40 font-mono font-normal">'+t.tx_date.slice(5).replace('-','/')+'</th>'+
+            '<td><span class="text-sm font-semibold truncate block max-w-[160px]">'+(t.notes||cat.n)+'</span></td>'+
+            '<td><div class="flex items-center gap-1.5"><div class="w-6 h-6 rounded-full flex items-center justify-center '+cat.bg+'"><span class="material-symbols-outlined '+cat.tc+'" style="font-size:13px">'+cat.icon+'</span></div><span class="text-xs text-base-content/60">'+cat.n+'</span></div></td>'+
+            '<td class="text-right pr-4 text-sm font-bold '+cls+' font-mono whitespace-nowrap">'+(t.tx_type==='income'?'+':'')+'¥'+t.amount.toLocaleString()+'</td>'+
+            '<td class="pr-2"><button class="tx-del btn btn-ghost btn-xs btn-square text-base-content/15 hover:text-red-400 hover:bg-red-50" onclick="event.stopPropagation();delTx('+t.id+')"><span class="material-symbols-outlined" style="font-size:15px">delete</span></button></td></tr>';
+    }catch(e){console.error('[renderTable] error at row '+i+':',e);return '';}
+    }).join('');
+    console.log('[renderTable] innerHTML length='+el.innerHTML.length+' rows='+el.querySelectorAll('tr').length);
+}
+
+function updatePagination(){
+    var el=document.getElementById('pagination'),selected=document.getElementById('filterCat').value;
+    var filtered=txAll;if(selected)filtered=filtered.filter(function(t){return t.category===selected});
+    var total=filtered.length,totalPages=Math.ceil(total/txPerPage)||1;
+    if(totalPages<=1){el.classList.add('hidden');return}
+    el.classList.remove('hidden');
+    var h='<div class="flex items-center gap-1">';
+    h+='<button class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-base-200 text-xs '+(txPage<=1?'text-base-content/20 cursor-default':'text-base-content/50')+'" onclick="if(txPage>1){txPage--;renderTable();updatePagination()}">‹</button>';
+    for(var i=1;i<=totalPages;i++){
+        if(totalPages>10 && i>2 && i<totalPages-1 && Math.abs(i-txPage)>2){if(i===3||i===totalPages-2)h+='<span class="text-xs text-base-content/20 px-1">···</span>';continue}
+        h+='<button class="w-7 h-7 flex items-center justify-center rounded-lg text-xs font-medium '+(i===txPage?'bg-brand-purple text-white':'hover:bg-base-200 text-base-content/60')+'" onclick="goPage('+i+')">'+i+'</button>';
+    }
+    h+='<button class="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-base-200 text-xs '+(txPage>=totalPages?'text-base-content/20 cursor-default':'text-base-content/50')+'" onclick="if(txPage<totalPages){txPage++;renderTable();updatePagination()}">›</button>';
+    h+='<span class="text-[10px] text-base-content/30 ml-2">共 '+total+' 条</span></div>';
+    el.innerHTML=h;
+}
+
+function renderSidebar(){
+    var inc=0,exc=0;
+    var catMap={},catArr=[];
+    txAll.forEach(function(t){
+        if(t.tx_type==='income')inc+=t.amount;else exc+=t.amount;
+        var cat=getCat(t.tx_type,t.category);
+        if(!catMap[cat.n]){catMap[cat.n]={n:cat.n,icon:cat.icon,bg:cat.bg,tc:cat.tc,total:0};catArr.push(catMap[cat.n])}
+        catMap[cat.n].total+=t.amount;
+    });
+    document.getElementById('sumIncome').textContent='+¥'+inc.toLocaleString('zh-CN',{minimumFractionDigits:2});
+    document.getElementById('sumExpense').textContent='-¥'+exc.toLocaleString('zh-CN',{minimumFractionDigits:2});
+    var bal=inc-exc;
+    document.getElementById('sumBalance').textContent=(bal>=0?'+':'')+'¥'+Math.abs(bal).toLocaleString('zh-CN',{minimumFractionDigits:2});
+    document.getElementById('sumBalance').className='text-2xl font-black mt-1 font-mono '+(bal>=0?'text-trend-up':'text-trend-down');
+    document.getElementById('sumHealth').textContent=bal>=0?'财务状况良好':'支出偏高，控制预算';
+
+    // SVG 环形图 + 图例（只显示前5大分类，其余合并为"其他"）
+    var expCats=catArr.sort(function(a,b){return b.total-a.total});
+    var COLORS=['#6366f1','#3b82f6','#f59e0b','#f97316','#ef4444','#8b5cf6','#ec4899','#14b8a6','#84cc16','#06b6d4','#d946ef','#eab308'];
+    var total=exc||1;
+    // 前 5 + 合并"其他"
+    var top5=expCats.slice(0,5),otherTotal=0;
+    expCats.slice(5).forEach(function(c){otherTotal+=c.total});
+    if(otherTotal>0)top5.push({n:'其他',total:otherTotal,icon:'more_horiz',bg:'bg-gray-100',tc:'text-gray-500'});
+
+    // 构建SVG环形图（按全部类别绘制，保持比例准确）
+    var r=15.915,cx=18,cy=18,circ=100,off=0,paths='';
+    var allSegs=expCats.filter(function(c){return c.total>0});
+    if(!allSegs.length)allSegs=[{total:1}];
+    var allColors=COLORS.slice();
+    // 绘制全部分段
+    var pathArr=[];
+    allSegs.forEach(function(v,i){var pct=v.total/total;pathArr.push({pct:pct,color:allColors[i%allColors.length]})});
+    // 如果太多，合并小段
+    if(allSegs.length>8){
+        var big=allSegs.slice(0,7),rest=0;
+        allSegs.slice(7).forEach(function(c){rest+=c.total});
+        if(rest>0)big.push({total:rest});
+        pathArr=[];
+        big.forEach(function(v,i){var pct=v.total/total;pathArr.push({pct:pct,color:allColors[i%allColors.length]})});
+    }
+    pathArr.forEach(function(v){var d=v.pct*circ;paths+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="transparent" stroke="'+v.color+'" stroke-width="3.5" stroke-dasharray="'+d.toFixed(2)+' '+(circ-d).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'"></circle>';off+=d});
+    document.getElementById('donutContainer').innerHTML='<svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36"><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="transparent" stroke="#e2e8f0" stroke-width="3.5"></circle>'+paths+'</svg><div class="absolute inset-0 flex flex-col items-center justify-center"><span class="text-[10px] text-base-content/40">总支出</span><span class="text-xs font-bold">¥'+(exc>999?Math.round(exc/1000)+'k':exc.toLocaleString())+'</span></div>';
+
+    // 图例只展示 top5（紧凑：名称 + 金额 + 百分比，去掉进度条）
+    document.getElementById('pieLegend').innerHTML=top5.map(function(c,i){
+        if(!c.total||c.total<=0)return'';var pct=Math.round(c.total/total*100);
+        return '<div class="flex items-center justify-between text-xs py-0.5 '+(pct<1?'opacity-50':'')+'"><div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full shrink-0" style="background:'+allColors[i%allColors.length]+'"></span><span class="text-base-content/70">'+c.n+'</span></div><span class="font-mono text-[10px]">'+pct+'% <span class="text-base-content/40">¥'+c.total.toLocaleString()+'</span></span></div>';
+    }).join('');
+
+    var budget=25000,budgetUsed=exc,rem=budget-budgetUsed,budgetPct=Math.min(100,Math.round(budgetUsed/budget*100));
+    document.getElementById('budgetBars').innerHTML=
+        '<div class="mb-4"><div class="flex justify-between text-xs mb-2"><span class="font-medium">月支出总额</span><span class="text-base-content/40">¥'+budgetUsed.toLocaleString()+' / ¥'+budget.toLocaleString()+'</span></div>'+
+        '<div class="w-full bg-base-200 h-2.5 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all duration-500 '+(budgetPct>=100?'bg-trend-down':'bg-trend-up')+'" style="width:'+budgetPct+'%"></div></div>'+
+        '<div class="flex justify-between mt-1.5"><span class="text-[10px] text-base-content/40">剩余 ¥'+(rem>0?rem.toLocaleString()+' 可支配':'0')+'</span><span class="text-xs font-bold">'+budgetPct+'%</span></div></div>'+
+        '<div class="pt-4 border-t border-base-200">'+
+        expCats.slice(0,3).map(function(c){var p=Math.round(c.total/budget*100);return '<div class="flex items-start justify-between mb-2"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full mt-0.5 shrink-0" style="background:'+(p>50?'#ef4444':p>25?'#f59e0b':'#10b981')+'"></span><div><p class="text-xs font-medium">'+c.n+'</p><p class="text-[10px] text-base-content/40">预算 ¥'+budget.toLocaleString()+' | 已用 ¥'+c.total.toLocaleString()+'</p></div></div><span class="text-xs font-bold">'+p+'%</span></div>'}).join('')+
+        '</div>';
+}
+
+// 弹窗
+function openTxModal(){document.getElementById('txModalTitle').textContent='记一笔';document.getElementById('txEditId').value='';document.getElementById('txAmount').value='';document.getElementById('txNotes').value='';selectedCat='';setTxType('expense');document.getElementById('txModal').showModal()}
+function editTx(id,amount,type,cat,date,notes){document.getElementById('txModalTitle').textContent='编辑记录';document.getElementById('txEditId').value=id;document.getElementById('txAmount').value=amount;document.getElementById('txNotes').value=notes||'';document.getElementById('txDate').value=date||'';selectedCat=cat;setTxType(type);document.getElementById('txModal').showModal()}
+function setTxType(type){txType=type;
+    var be=document.getElementById('btnExpense'),bi=document.getElementById('btnIncome');
+    be.className='flex-1 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1 transition-all '+(type==='expense'?'bg-base-100 shadow-sm text-trend-down':'text-base-content/35');
+    bi.className='flex-1 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1 transition-all '+(type==='income'?'bg-base-100 shadow-sm text-trend-up':'text-base-content/35');
+    renderCatGrid()
+}
+function renderCatGrid(){var cats=CATS[txType];document.getElementById('categoryGrid').innerHTML=cats.map(function(c){return '<div class="cat-chip flex flex-col items-center gap-1 py-2.5 px-1 rounded-xl hover:bg-base-200 '+(selectedCat===c.k?'selected':'')+'" onclick="selectedCat=\''+c.k+'\';renderCatGrid()"><div class="w-9 h-9 rounded-xl flex items-center justify-center '+c.bg+'"><span class="material-symbols-outlined '+c.tc+'" style="font-size:18px">'+c.icon+'</span></div><span class="text-[10px] text-base-content/50">'+c.n+'</span></div>'}).join('')}
+function saveTx(){var amount=parseFloat(document.getElementById('txAmount').value)||0,notes=document.getElementById('txNotes').value,date=document.getElementById('txDate').value;if(!amount||!selectedCat)return;var cat=selectedCat||'other',qs='user_id=1&tx_date='+date+'&tx_type='+txType+'&category='+cat+'&amount='+amount+'&notes='+encodeURIComponent(notes);fetch('/api/transactions?'+qs,{method:'POST'}).then(function(){document.getElementById('txModal').close();loadTx()})}
+function delTx(id){if(confirm('确认删除？')){fetch('/api/transactions/'+id,{method:'DELETE'}).then(function(){loadTx()})}}
+function seedTx(){fetch('/api/seed_transactions',{method:'POST'}).then(function(){loadTx()})}
+
+// ─── CSV 导入导出 ───
+function importCSV(file) {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+        showStatus('请上传 .csv 格式的文件', 'error');
+        return;
+    }
+    var form = new FormData();
+    form.append('file', file);
+    document.getElementById('csvStatus').textContent = '⏳ 正在解析...';
+    document.getElementById('csvPreview').innerHTML = '';
+    document.getElementById('csvConfirmBtn').style.display = 'none';
+    document.getElementById('csvModal').showModal();
+
+    fetch('/api/csv/parse', { method: 'POST', body: form })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+            if (!j.success) {
+                var msg = j.error || '未知错误';
+                if (j.missing && j.missing.length) {
+                    msg += '\n缺失字段：' + j.missing.join('、');
+                }
+                document.getElementById('csvStatus').textContent = '❌ ' + msg;
+                return;
+            }
+            document.getElementById('csvStatus').textContent = '✅ 解析完成，共 ' + j.transactions.length + ' 笔交易';
+            var html = '<table class="table table-xs w-full text-xs"><thead><tr class="text-base-content/40">';
+            ['日期','交易对方','描述','分类','金额'].forEach(function(h){
+                html += '<th class="text-left px-2 py-1">'+h+'</th>';
+            });
+            html += '</tr></thead><tbody>';
+            j.transactions.forEach(function(tx){
+                var cls = tx.金额 < 0 ? 'text-red-500' : 'text-green-600';
+                html += '<tr class="border-t border-base-200">' +
+                    '<td class="px-2 py-1">'+tx.日期+'</td>' +
+                    '<td class="px-2 py-1">'+tx.交易对方+'</td>' +
+                    '<td class="px-2 py-1 text-base-content/60">'+(tx.描述||'-')+'</td>' +
+                    '<td class="px-2 py-1">'+tx.分类+'</td>' +
+                    '<td class="px-2 py-1 text-right font-mono '+cls+'">'+(tx.金额<0?'':'+')+tx.金额.toFixed(2)+'</td></tr>';
+            });
+            html += '</tbody></table>';
+            if (j.errors && j.errors.length) {
+                html += '<div class="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-700">⚠️ ' + j.errors.slice(0,3).join('<br>') + '</div>';
+            }
+            document.getElementById('csvPreview').innerHTML = html;
+            document.getElementById('csvConfirmBtn').style.display = 'inline-flex';
+            window._csvData = j;
+        })
+        .catch(function(e){
+            document.getElementById('csvStatus').textContent = '❌ 请求失败: ' + e.message;
+        });
+}
+
+function confirmCSVImport() {
+    if (!window._csvData || !window._csvData.transactions || !window._csvData.transactions.length) return;
+    var btn = document.getElementById('csvConfirmBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ 导入中...';
+    fetch('/api/csv/import', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({transactions: window._csvData.transactions})
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+        if (j.success) {
+            document.getElementById('csvStatus').innerHTML = '✅ 成功导入 <strong>'+j.imported+'</strong>/'+j.total+' 笔';
+            btn.textContent = '✅ 已导入';
+            btn.disabled = true;
+            if (j.errors && j.errors.length) {
+                document.getElementById('csvStatus').innerHTML += '<br><span class="text-amber-600">⚠️ '+j.errors.join('<br>')+'</span>';
+            }
+            // 跳转到导入数据所在月份
+            if (j.target_year && j.target_month) {
+                txYear = j.target_year;
+                txMonth = j.target_month;
+            }
+            loadTx();
+        } else {
+            document.getElementById('csvStatus').textContent = '❌ ' + (j.error || '导入失败');
+            btn.disabled = false;
+            btn.textContent = '✅ 确认导入';
+        }
+    })
+    .catch(function(e){
+        document.getElementById('csvStatus').textContent = '❌ 请求失败: ' + e.message;
+        btn.disabled = false;
+        btn.textContent = '✅ 确认导入';
+    });
+}
+
+function exportCSV() {
+    window.open('/api/csv/export', '_blank');
+}
+
+// 显示状态提示（简易版）
+function showStatus(msg, type) {
+    var el = document.getElementById('csvStatus');
+    if (!el) return;
+    el.textContent = msg;
+    if (type === 'error') el.style.color = '#ee5d50';
+    else el.style.color = '#05cd99';
+}
+{% endblock %}

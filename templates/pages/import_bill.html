@@ -1,0 +1,273 @@
+{% extends "layout.html" %}
+{% block title %}导入账单 | 资产管理平台{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-zone{border:2px dashed hsl(var(--bc)/0.2);border-radius:12px;padding:40px;text-align:center;cursor:pointer;transition:.2s}
+    .upload-zone:hover,.upload-zone.drag-over{border-color:hsl(var(--p)/0.5);background:hsl(var(--p)/0.03)}
+    .upload-zone .icon{font-size:48px;color:hsl(var(--bc)/0.3);margin-bottom:8px}
+    .upload-zone.drag-over{background:hsl(var(--p)/0.08)}
+    #preview img{max-height:200px;border-radius:8px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+    .tx-row{transition:background .15s}
+    .tx-row:hover{background:hsl(var(--p)/0.04)}
+    .tx-row td{padding:4px 8px!important}
+    .tx-row input{border:1px solid hsl(var(--bc)/0.2)!important;border-radius:6px;padding:6px 10px;font-size:13px;width:100%;background:hsl(var(--b1)/1);color:inherit;cursor:text;box-sizing:border-box}
+    .tx-row input:hover{border-color:hsl(var(--p)/0.4)!important}
+    .tx-row input:focus{border-color:hsl(var(--p)/0.7)!important;outline:none;box-shadow:0 0 0 3px hsl(var(--p)/0.12)!important}
+    .tx-row .tx-amount{text-align:right;font-weight:600;font-family:'JetBrains Mono',monospace}
+    .status-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600}
+    .status-badge.success{background:#05cd9915;color:#05cd99}
+    .status-badge.warning{background:#f59e0b15;color:#f59e0b}
+    .status-badge.error{background:#ee5d5015;color:#ee5d50}
+    .summary-card{background:hsl(var(--b2)/0.5);border:1px solid hsl(var(--bc)/0.08);border-radius:10px;padding:16px}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto w-full space-y-6">
+
+    <!-- 头部 -->
+    <div>
+        <h3 class="text-lg font-bold text-base-content">📥 导入账单</h3>
+        <p class="text-xs text-base-content/40 mt-0.5">上传账单截图 → 自动识别 → 确认 → 入库</p>
+    </div>
+
+    <!-- 上传区域 -->
+    <div id="uploadArea" class="upload-zone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon material-symbols-outlined">cloud_upload</div>
+        <p class="text-sm font-medium text-base-content/60">点击或拖拽上传账单截图</p>
+        <p class="text-xs text-base-content/30 mt-1">支持 JPG / PNG，建议清晰截图</p>
+        <input id="fileInput" type="file" accept="image/*" class="hidden">
+        <div id="preview" class="mt-3"></div>
+        <div id="uploadStatus" class="mt-2 text-xs hidden"></div>
+    </div>
+
+    <!-- 加载状态 -->
+    <div id="loadingArea" class="hidden text-center py-8">
+        <span class="loading loading-spinner loading-md text-indigo-500"></span>
+        <p class="text-sm text-base-content/50 mt-2"><span id="loadingText">正在上传图片...</span></p>
+    </div>
+
+    <!-- 解析结果 -->
+    <div id="resultArea" class="hidden space-y-4">
+        
+        <!-- 汇总信息 -->
+        <div class="summary-card flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <span class="text-sm font-medium">📊 <span id="billMonth">-</span></span>
+                <span class="text-xs text-base-content/40">|</span>
+                <span class="text-xs text-green-600">收入 <strong id="summaryIncome">-</strong></span>
+                <span class="text-xs text-red-500">支出 <strong id="summaryExpense">-</strong></span>
+            </div>
+            <span class="status-badge success">
+                <span class="material-symbols-outlined" style="font-size:14px">check_circle</span>
+                <span id="txCount">0</span> 笔交易
+            </span>
+        </div>
+
+        <!-- 交易表格 -->
+        <div class="bg-base-100 border border-base-200 rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="bg-base-200/50 text-xs text-base-content/50">
+                        <th class="text-left px-4 py-3 font-medium w-8">#</th>
+                        <th class="text-left px-4 py-3 font-medium">商户</th>
+                        <th class="text-right px-4 py-3 font-medium w-28">金额</th>
+                        <th class="text-center px-4 py-3 font-medium w-28">日期</th>
+                        <th class="text-center px-4 py-3 font-medium w-20">时间</th>
+                        <th class="text-center px-4 py-3 font-medium w-16">类型</th>
+                    </tr>
+                </thead>
+                <tbody id="txTableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="flex items-center justify-between mt-4">
+            <div>
+                <span id="importStatus" class="text-xs hidden"></span>
+            </div>
+            <div class="flex gap-2">
+                <button id="reUploadBtn" class="btn btn-ghost btn-sm text-xs">重新上传</button>
+                <button id="importBtn" class="btn btn-sm text-xs bg-black text-white border-0 hover:bg-gray-800 disabled:opacity-40">
+                    ✅ 确认入库
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- 状态提示 -->
+<div id="status" class="hidden fixed bottom-6 right-6 bg-base-100 border border-base-200 shadow-lg rounded-lg p-3 text-sm z-50"></div>
+{% endblock %}
+
+{% block extra_js %}
+let _parsedData = null;
+let _currentFile = null;
+
+document.addEventListener('DOMContentLoaded', function(){
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+
+    uploadArea.addEventListener('click', function(){ fileInput.click(); });
+    fileInput.addEventListener('change', function(){ handleFile(this.files[0]); });
+
+    ['dragover','dragenter'].forEach(function(ev){
+        uploadArea.addEventListener(ev, function(e){ e.preventDefault(); uploadArea.classList.add('drag-over'); });
+    });
+    ['dragleave','drop'].forEach(function(ev){
+        uploadArea.addEventListener(ev, function(e){ e.preventDefault(); uploadArea.classList.remove('drag-over'); });
+    });
+    uploadArea.addEventListener('drop', function(e){
+        e.preventDefault();
+        handleFile(e.dataTransfer.files[0]);
+    });
+
+    function handleFile(file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            showStatus('请上传图片文件', 'error');
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            showStatus('图片过大，请上传 10MB 以内的图片', 'error');
+            return;
+        }
+        _currentFile = file;
+        // 预览
+        const reader = new FileReader();
+        reader.onload = function(e){
+            document.getElementById('preview').innerHTML = '<img src="'+e.target.result+'" alt="预览">';
+        };
+        reader.readAsDataURL(file);
+        // 上传识别
+        uploadAndParse(file);
+    }
+
+    function uploadAndParse(file) {
+        showLoading(true, '正在上传图片...');
+        const form = new FormData();
+        form.append('file', file);
+
+        fetch('/api/bill/parse', { method: 'POST', body: form })
+            .then(function(r){ return r.json(); })
+            .then(function(j){
+                showLoading(false);
+                if (!j.success) {
+                    showStatus('解析失败: ' + (j.error || '未知错误'), 'error');
+                    return;
+                }
+                showResult(j);
+            })
+            .catch(function(e){
+                showLoading(false);
+                showStatus('请求失败: ' + e.message, 'error');
+            });
+    }
+
+    function showResult(j) {
+        _parsedData = j;
+        document.getElementById('resultArea').classList.remove('hidden');
+        document.getElementById('billMonth').textContent = j.month || '-';
+        document.getElementById('summaryIncome').textContent = '¥' + (j.summary?.income || 0).toFixed(2);
+        document.getElementById('summaryExpense').textContent = '¥' + (j.summary?.expense || 0).toFixed(2);
+        document.getElementById('txCount').textContent = j.transactions.length;
+
+        // 渲染表格
+        var tbody = document.getElementById('txTableBody');
+        tbody.innerHTML = '';
+        j.transactions.forEach(function(tx, i){
+            var cls = tx.amount < 0 ? 'text-red-500' : 'text-green-600';
+            var typeLabel = tx.amount < 0 ? '支出' : '收入';
+            var tr = document.createElement('tr');
+            tr.className = 'tx-row border-t border-base-200';
+            tr.innerHTML =
+                '<td class="px-4 py-2.5 text-xs text-base-content/30">'+(i+1)+'</td>' +
+                '<td class="px-4 py-2.5"><input class="tx-merchant" value="'+escHtml(tx.merchant)+'"></td>' +
+                '<td class="px-4 py-2.5"><input class="tx-amount text-right '+cls+'" value="'+tx.amount.toFixed(2)+'"></td>' +
+                '<td class="px-4 py-2.5"><input class="tx-date text-center" value="'+escHtml(tx.date)+'"></td>' +
+                '<td class="px-4 py-2.5"><input class="tx-time text-center" value="'+escHtml(tx.time)+'"></td>' +
+                '<td class="px-4 py-2.5 text-center"><span class="text-xs '+cls+' font-medium">'+typeLabel+'</span></td>';
+            tbody.appendChild(tr);
+        });
+    }
+
+    function escHtml(s) {
+        if (!s) return '';
+        return String(s).replace(/[&<>"']/g, function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]});
+    }
+
+    function showLoading(show, text) {
+        document.getElementById('loadingArea').classList.toggle('hidden', !show);
+        if (text) document.getElementById('loadingText').textContent = text;
+        document.getElementById('resultArea').classList.add('hidden');
+    }
+
+    // 确认入库
+    document.getElementById('importBtn').addEventListener('click', function(){
+        if (!_parsedData) return;
+        var rows = document.querySelectorAll('#txTableBody tr');
+        var txList = [];
+        rows.forEach(function(tr, i){
+            var merchant = tr.querySelector('.tx-merchant').value.trim();
+            var amount = parseFloat(tr.querySelector('.tx-amount').value);
+            var date = tr.querySelector('.tx-date').value.trim();
+            var time = tr.querySelector('.tx-time').value.trim();
+            if (merchant && !isNaN(amount) && date) {
+                txList.push({merchant: merchant, amount: amount, date: date, time: time});
+            }
+        });
+
+        if (!txList.length) {
+            showStatus('没有有效的交易数据可导入', 'error');
+            return;
+        }
+
+        var btn = document.getElementById('importBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ 导入中...';
+
+        fetch('/api/bill/import', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({transactions: txList})
+        })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+            if (j.success) {
+                showStatus('✅ 成功导入 ' + j.imported + ' 笔交易', 'success');
+                btn.textContent = '✅ 已导入';
+            } else {
+                showStatus('导入失败: ' + (j.error || '未知错误'), 'error');
+                btn.disabled = false;
+                btn.textContent = '✅ 确认入库';
+            }
+        })
+        .catch(function(e){
+            showStatus('导入失败: ' + e.message, 'error');
+            btn.disabled = false;
+            btn.textContent = '✅ 确认入库';
+        });
+    });
+
+    document.getElementById('reUploadBtn').addEventListener('click', function(){
+        _parsedData = null;
+        document.getElementById('resultArea').classList.add('hidden');
+        document.getElementById('preview').innerHTML = '';
+        document.getElementById('importBtn').disabled = false;
+        document.getElementById('importBtn').textContent = '✅ 确认入库';
+    });
+});
+
+function showStatus(msg, type) {
+    var el = document.getElementById('status');
+    if (!el) return;
+    el.className = 'fixed bottom-6 right-6 bg-base-100 border border-base-200 shadow-lg rounded-lg p-3 text-sm';
+    if (type === 'error') el.classList.add('border-red-300', 'text-red-500');
+    else if (type === 'success') el.classList.add('border-green-300', 'text-green-600');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    setTimeout(function(){el.classList.add('hidden')}, 4000);
+}
+{% endblock %}

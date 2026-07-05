@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>WealthCore | 资产管理平台</title>
+
+    <!-- DaisyUI + Tailwind -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts & Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        "brand-purple": "#4318FF",
+                        "trend-up":     "#05CD99",
+                        "trend-down":   "#EE5D50",
+                        "page-bg":      "#F4F7FE",
+                        "navy":         "#2B3674",
+                    },
+                    fontFamily: {
+                        sans: ["Inter", "Microsoft YaHei", "sans-serif"],
+                        mono: ["JetBrains Mono", "monospace"],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ── 全局基础 ── */
+        body {
+            font-family: 'Inter', "Microsoft YaHei", sans-serif;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+            font-size: 20px;
+            vertical-align: middle;
+        }
+
+        /* ── 覆盖 DaisyUI light 主题色（正确使用 DaisyUI 4 变量名）── */
+        [data-theme="light"] {
+            --p: 254 100% 55%;
+            --pc: 0 0% 100%;
+            --s: 164 95% 41%;
+            --sc: 0 0% 100%;
+            --a: 5 82% 62%;
+            --ac: 0 0% 100%;
+            --n: 222 10% 18%;
+            --nc: 0 0% 100%;
+            --b1: 0 0% 100%;
+            --b2: 222 90% 98%;
+            --b3: 222 90% 94%;
+            --bc: 232 46% 31%;
+            --in: 210 100% 50%;
+            --su: 164 95% 41%;
+            --wa: 40 90% 50%;
+            --er: 5 82% 62%;
+            --rounded-box: 1rem;
+            --rounded-btn: 0.75rem;
+        }
+
+        /* ── 侧边栏固定定位 ── */
+  
+
+/* 固定深色侧边栏 */
+.sidebar{
+    background:#0B1437;
+}
+
+            /* 普通菜单 */
+            .sidebar .menu a{
+                color:rgba(255,255,255,.72);
+                transition:.2s;
+            }
+
+            /* Hover */
+            .sidebar .menu a:hover{
+                background:rgba(255,255,255,.10);
+                color:#fff;
+            }
+
+            /* Active */
+            .sidebar .menu a.sidebar-active{background:#4318FF;color:#fff;font-weight:600}
+
+            /* 折叠按钮 */
+            .sidebar #toggleSidebar{
+                color:rgba(255,255,255,.72);
+            }
+
+            .sidebar #toggleSidebar:hover{
+                color:#fff;
+                background:rgba(255,255,255,.10);
+            }
+
+
+        .sidebar #sidebarLogo h1 { color: #fff; }
+        .sidebar #sidebarLogo p { color: rgba(255,255,255,.4); }
+        .sidebar.collapsed { width: 64px !important; }
+        .sidebar.collapsed .menu a { justify-content: center; padding: 10px 0 !important; gap: 0; border-radius: 10px !important; }
+        .sidebar.collapsed #toggleSidebar { justify-content: center; padding-left: 0; padding-right: 0; gap: 0; }
+        .sidebar.collapsed #sidebarLogo { justify-content: center; padding: 24px 0 16px !important; }
+        .sidebar.collapsed #sidebarLogo .logo-icon { border-radius: 50%; }
+        .sidebar.collapsed #sidebarLogo .logo-text { display: none; }
+        .sidebar.collapsed .menu li { display: flex; justify-content: center; }
+        .sidebar.collapsed .menu li a { width: 40px; }
+
+        /* ── 日历格子 ── */
+        .calendar-grid span {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            font-size: 13px;
+            border-radius: 9999px;
+        }
+
+        /* ── join 按钮组：今日/本周/本月/本年 ── */
+        .tab-group .join-item.active {
+            background: white;
+            color: #2B3674;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+
+<!-- ════════════════════════════════════════
+     1. 左侧固定侧边栏（保持原始 fixed 方案）
+════════════════════════════════════════ -->
+<aside id="sidebar" class="sidebar fixed inset-y-0 left-0 w-[260px] flex flex-col justify-between z-50 transition-all duration-200">
+    <div>
+        <!-- Logo 区 -->
+        <div id="sidebarLogo" class="px-6 pt-8 pb-10 flex items-center gap-3 overflow-hidden">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-lg shadow-lg shrink-0 logo-icon">W</div>
+            <div class="whitespace-nowrap overflow-hidden logo-text">
+                <h1 class="text-lg font-bold tracking-wide text-base-content">WealthCore</h1>
+                <p class="text-[10px] text-base-content/50 font-medium tracking-wider">资产管理平台</p>
+            </div>
+        </div>
+
+        <!-- DaisyUI menu -->
+        <ul class="menu menu-sm px-3 gap-0.5">
+            <li><a href="#" class="flex items-center gap-4 px-4 py-3 rounded-xl font-semibold sidebar-active">
+                <span class="material-symbols-outlined shrink-0">dashboard</span><span class="text-sm menu-text">总览</span>
+            </a></li>
+            <li><a href="#" class="flex items-center gap-4 px-4 py-3 rounded-xl">
+                <span class="material-symbols-outlined shrink-0">trending_up</span><span class="text-sm menu-text">投资</span>
+            </a></li>
+            <li><a href="#" class="flex items-center gap-4 px-4 py-3 rounded-xl">
+                <span class="material-symbols-outlined shrink-0">home_work</span><span class="text-sm menu-text">固定资产</span>
+            </a></li>
+            <li><a href="#" class="flex items-center gap-4 px-4 py-3 rounded-xl">
+                <span class="material-symbols-outlined shrink-0">receipt_long</span><span class="text-sm menu-text">记账</span>
+            </a></li>
+        </ul>
+    </div>
+
+    <!-- 底部：折叠按钮 -->
+    <div>
+        <button id="toggleSidebar" class="flex items-center gap-4 px-4 py-2 mx-3 mb-3 w-[calc(100%-1.5rem)] rounded-xl transition-all text-sm">
+            <span class="material-symbols-outlined shrink-0">menu_open</span>
+            <span class="menu-text">折叠菜单</span>
+        </button>
+    </div>
+</aside>
+
+<!-- ════════════════════════════
+     右侧内容承载容器
+════════════════════════════ -->
+<div id="mainContent" class="pl-[260px] min-h-screen flex flex-col transition-all duration-200">
+
+    <!-- Header -->
+    <div class="px-8 pt-4 pb-2 flex flex-col gap-0">
+        <!-- 第一行：面包屑 + 右侧操作栏 -->
+        <div class="flex items-center justify-between">
+            <nav class="flex items-center gap-1.5 text-sm text-base-content/60">
+                <span class="material-symbols-outlined text-base" style="font-size:18px">home</span>
+                <span class="opacity-40">/</span>
+                <span id="breadcrumbPage" class="text-base-content font-semibold">仪表盘</span>
+            </nav>
+
+            <div class="flex items-center gap-2 bg-base-100 px-3 py-1.5 rounded-full shadow-sm border border-base-200">
+                <label class="input input-sm bg-base-200 border-0 rounded-full flex items-center gap-1 w-48 h-7 shadow-none">
+                    <span class="material-symbols-outlined text-base-content/40" style="font-size:16px">search</span>
+                    <input type="text" placeholder="搜索..." class="grow text-xs placeholder-base-content/40 bg-transparent border-none outline-none"/>
+                </label>
+                <div class="indicator">
+                    <span class="indicator-item badge badge-error badge-xs border-white border-2" style="top:4px;right:4px"></span>
+                    <button class="btn btn-ghost btn-circle btn-xs text-base-content/40 hover:text-brand-purple">
+                        <span class="material-symbols-outlined" style="font-size:18px">notifications</span>
+                    </button>
+                </div>
+                <button class="btn btn-ghost btn-circle btn-xs text-base-content/40 hover:text-brand-purple">
+                    <span class="material-symbols-outlined" style="font-size:18px">info</span>
+                </button>
+                <div class="dropdown dropdown-end dropdown-hover">
+                    <button class="btn btn-ghost btn-circle btn-xs text-base-content/40 hover:text-brand-purple" tabindex="0">
+                        <span class="material-symbols-outlined" style="font-size:18px">palette</span>
+                    </button>
+                    <ul tabindex="0" class="dropdown-content menu menu-xs bg-base-100 rounded-xl shadow-lg border border-base-200 p-1.5 w-28 z-50" style="margin-top:6px">
+                        <li><a onclick="setTheme('light')" class="text-xs"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>Light</a></li>
+                        <li><a onclick="setTheme('dark')" class="text-xs"><span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>Dark</a></li>
+                        <li><a onclick="setTheme('wireframe')" class="text-xs"><span class="w-2.5 h-2.5 rounded-full bg-gray-300 border"></span>Wireframe</a></li>
+                        <li><a onclick="setTheme('dracula')" class="text-xs"><span class="w-2.5 h-2.5 rounded-full bg-purple-800"></span>Dracula</a></li>
+                        <li><a onclick="setTheme('night')" class="text-xs"><span class="w-2.5 h-2.5 rounded-full bg-indigo-900"></span>Night</a></li>
+                        <li><a onclick="setTheme('coffee')" class="text-xs"><span class="w-2.5 h-2.5 rounded-full bg-amber-800"></span>Coffee</a></li>
+                    </ul>
+                </div>
+                <div class="avatar"><div class="w-7 rounded-full"><img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" alt="avatar"/></div></div>
+            </div>
+        </div>
+
+        <!-- 第二行：主标题 + 副标题 -->
+        <!-- <div class="mt-2">
+            <h2 id="pageTitle" class="text-2xl font-bold text-base-content">主仪表盘</h2>
+            <p id="pageSubtitle" class="text-sm text-base-content/50 mt-0.5">今日资产概览</p>
+        </div> -->
+    </div>
+
+    <!-- 3. 主仪表盘内容格网 -->
+    <main class="p-8 pt-2 flex-1 space-y-6">
+
+        <!-- ── 第一行：4 项指标卡 ── -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+            <!-- 总资产 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex-row justify-between items-center">
+                    <div>
+                        <div class="text-xs text-base-content/60 font-medium flex items-center gap-1">
+                            总资产 <span class="material-symbols-outlined text-xs text-base-content/40">info</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-base-content mt-1">¥ 12,450,800.00</h3>
+                        <p class="text-xs text-trend-up font-semibold flex items-center mt-1">
+                            <span class="material-symbols-outlined text-sm">arrow_drop_up</span> 2.4%
+                            <span class="text-base-content/60 font-normal ml-1">较上月</span>
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 bg-base-200 text-blue-600 rounded-full flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-xl">account_balance</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 总负债 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex-row justify-between items-center">
+                    <div>
+                        <div class="text-xs text-base-content/60 font-medium flex items-center gap-1">
+                            总负债 <span class="material-symbols-outlined text-xs text-base-content/40">info</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-base-content mt-1">¥ 4,120,300.00</h3>
+                        <p class="text-xs text-trend-down font-semibold flex items-center mt-1">
+                            <span class="material-symbols-outlined text-sm">arrow_drop_up</span> 0.8%
+                            <span class="text-base-content/60 font-normal ml-1">较上月</span>
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-xl">credit_card</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 净资产 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex-row justify-between items-center">
+                    <div>
+                        <div class="text-xs text-base-content/60 font-medium flex items-center gap-1">
+                            净资产 <span class="material-symbols-outlined text-xs text-base-content/40">info</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-base-content mt-1">¥ 8,330,500.00</h3>
+                        <p class="text-xs text-trend-up font-semibold flex items-center mt-1">
+                            <span class="material-symbols-outlined text-sm">arrow_drop_up</span> 3.1%
+                            <span class="text-base-content/60 font-normal ml-1">较上月</span>
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-xl">security</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 可用现金 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex-row justify-between items-center">
+                    <div>
+                        <div class="text-xs text-base-content/60 font-medium flex items-center gap-1">
+                            可用现金 <span class="material-symbols-outlined text-xs text-base-content/40">info</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-base-content mt-1">¥ 2,180,600.00</h3>
+                        <p class="text-xs text-trend-up font-semibold flex items-center mt-1">
+                            <span class="material-symbols-outlined text-sm">arrow_drop_up</span> 5.6%
+                            <span class="text-base-content/60 font-normal ml-1">较上月</span>
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-xl">payments</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ── 第二行：今日盈亏(2/3) + 市场监控(1/3) ── -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+            <!-- 今日盈亏 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200 lg:col-span-2">
+                <div class="card-body p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="text-xs text-base-content/60 font-medium flex items-center gap-1">
+                                    今日盈亏 <span class="material-symbols-outlined text-xs text-base-content/40">info</span>
+                                </div>
+                                <p class="text-[11px] text-base-content/60 mt-0.5">截至 12:30:00 · <span class="text-trend-up">● 交易中</span></p>
+                            </div>
+
+                            <!-- DaisyUI join 按钮组 -->
+                            <div class="join bg-base-200 p-1 rounded-xl tab-group">
+                                <button class="join-item btn btn-xs border-0 bg-base-100 text-base-content shadow-sm font-semibold">今日</button>
+                                <button class="join-item btn btn-xs border-0 bg-transparent text-base-content/50 font-semibold hover:text-base-content shadow-none">本周</button>
+                                <button class="join-item btn btn-xs border-0 bg-transparent text-base-content/50 font-semibold hover:text-base-content shadow-none">本月</button>
+                                <button class="join-item btn btn-xs border-0 bg-transparent text-base-content/50 font-semibold hover:text-base-content shadow-none">本年</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-baseline gap-2 mt-3">
+                            <h4 class="text-3xl font-black text-trend-up font-mono">+¥12,350.42</h4>
+                            <span class="text-xs text-trend-up font-bold">+1.23%</span>
+                        </div>
+                    </div>
+
+                    <div class="h-44 mt-4 relative">
+                        <canvas id="mainTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 市场监控 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-6 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-base font-bold text-base-content">市场监控</h3>
+                        <a href="#" class="text-xs font-bold text-brand-purple hover:underline">查看全部</a>
+                    </div>
+
+                    <div class="flex-1 flex flex-col justify-between space-y-3">
+                        <!-- 表头 -->
+                        <div class="grid grid-cols-12 items-center text-[11px] text-base-content/60 font-medium border-b border-base-200 pb-1">
+                            <div class="col-span-5">名称/代码</div>
+                            <div class="col-span-3 text-right">最新价</div>
+                            <div class="col-span-4 text-right pr-2">涨跌幅</div>
+                        </div>
+
+                        <!-- VOO -->
+                        <div class="grid grid-cols-12 items-center py-1">
+                            <div class="col-span-5 flex items-center gap-2">
+                                <div class="avatar placeholder shrink-0">
+                                    <div class="bg-blue-600 text-white rounded-full w-8 text-[9px] font-bold">
+                                        <span>VOO</span>
+                                    </div>
+                                </div>
+                                <div class="truncate">
+                                    <p class="text-xs font-bold text-base-content">S&P 500 ETF</p>
+                                    <p class="text-[10px] text-base-content/60 truncate">Vanguard 标普500</p>
+                                </div>
+                            </div>
+                            <div class="col-span-3 text-right font-mono text-xs font-bold">¥452.12</div>
+                            <div class="col-span-4 flex items-center justify-end gap-2">
+                                <span class="text-xs font-bold text-trend-up">+1.25%</span>
+                                <div class="w-12 h-6"><canvas id="sparkline1"></canvas></div>
+                            </div>
+                        </div>
+
+                        <!-- GLD -->
+                        <div class="grid grid-cols-12 items-center py-1">
+                            <div class="col-span-5 flex items-center gap-2">
+                                <div class="avatar placeholder shrink-0">
+                                    <div class="bg-amber-500 text-white rounded-full w-8 text-[9px] font-bold">
+                                        <span>GLD</span>
+                                    </div>
+                                </div>
+                                <div class="truncate">
+                                    <p class="text-xs font-bold text-base-content">黄金现货</p>
+                                    <p class="text-[10px] text-base-content/60 truncate">Spot Gold Price</p>
+                                </div>
+                            </div>
+                            <div class="col-span-3 text-right font-mono text-xs font-bold">¥554.30</div>
+                            <div class="col-span-4 flex items-center justify-end gap-2">
+                                <span class="text-xs font-bold text-trend-down">-0.42%</span>
+                                <div class="w-12 h-6"><canvas id="sparkline2"></canvas></div>
+                            </div>
+                        </div>
+
+                        <!-- 茅台 -->
+                        <div class="grid grid-cols-12 items-center py-1">
+                            <div class="col-span-5 flex items-center gap-2">
+                                <div class="avatar placeholder shrink-0">
+                                    <div class="bg-slate-200 text-base-content rounded-full w-8 text-[9px] font-bold">
+                                        <span>600</span>
+                                    </div>
+                                </div>
+                                <div class="truncate">
+                                    <p class="text-xs font-bold text-base-content">贵州茅台</p>
+                                    <p class="text-[10px] text-base-content/60 truncate">600519.SH</p>
+                                </div>
+                            </div>
+                            <div class="col-span-3 text-right font-mono text-xs font-bold">¥1,680.00</div>
+                            <div class="col-span-4 flex items-center justify-end gap-2">
+                                <span class="text-xs font-bold text-trend-up">+0.81%</span>
+                                <div class="w-12 h-6"><canvas id="sparkline3"></canvas></div>
+                            </div>
+                        </div>
+
+                        <!-- AAPL -->
+                        <div class="grid grid-cols-12 items-center py-1">
+                            <div class="col-span-5 flex items-center gap-2">
+                                <div class="avatar placeholder shrink-0">
+                                    <div class="bg-black text-white rounded-full w-8 text-[9px] font-bold">
+                                        <span>AAPL</span>
+                                    </div>
+                                </div>
+                                <div class="truncate">
+                                    <p class="text-xs font-bold text-base-content">苹果公司</p>
+                                    <p class="text-[10px] text-base-content/60 truncate">AAPL.O</p>
+                                </div>
+                            </div>
+                            <div class="col-span-3 text-right font-mono text-xs font-bold">¥195.42</div>
+                            <div class="col-span-4 flex items-center justify-end gap-2">
+                                <span class="text-xs font-bold text-trend-up">+0.35%</span>
+                                <div class="w-12 h-6"><canvas id="sparkline4"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ── 第三行：资产档案 + 近期记账 + 财务日历 ── -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+            <!-- 资产档案 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-base-content">资产档案</h3>
+                        <a href="#" class="text-xs font-bold text-brand-purple hover:underline">查看全部</a>
+                    </div>
+                    <div class="space-y-3 flex-1 flex flex-col justify-center">
+
+                        <!-- 浦东公寓 -->
+                        <div class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group">
+                            <div class="avatar shrink-0">
+                                <div class="w-12 rounded-xl">
+                                    <img src="https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=100&q=80" alt="house"/>
+                                </div>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="text-xs font-bold text-base-content truncate">浦东新区公寓</h4>
+                                <p class="text-[10px] text-base-content/60 mt-0.5">房产 · 上海</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs font-bold text-base-content font-mono">¥4,200,000</p>
+                                <p class="text-[10px] text-trend-up font-bold">+2.35%</p>
+                            </div>
+                            <span class="material-symbols-outlined text-base-content/40 text-sm group-hover:text-base-content/60">chevron_right</span>
+                        </div>
+
+                        <!-- 艺术收藏品 -->
+                        <div class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group">
+                            <div class="avatar shrink-0">
+                                <div class="w-12 rounded-xl">
+                                    <img src="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&w=100&q=80" alt="art"/>
+                                </div>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="text-xs font-bold text-base-content truncate">艺术收藏品 (当代)</h4>
+                                <p class="text-[10px] text-base-content/60 mt-0.5">收藏品 · 4件</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs font-bold text-base-content font-mono">¥2,850,000</p>
+                                <p class="text-[10px] text-trend-up font-bold">+1.12%</p>
+                            </div>
+                            <span class="material-symbols-outlined text-base-content/40 text-sm group-hover:text-base-content/60">chevron_right</span>
+                        </div>
+
+                        <!-- 家庭用车 -->
+                        <div class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group">
+                            <div class="avatar shrink-0">
+                                <div class="w-12 rounded-xl">
+                                    <img src="https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=100&q=80" alt="car"/>
+                                </div>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="text-xs font-bold text-base-content truncate">家庭用车 (Tesla)</h4>
+                                <p class="text-[10px] text-base-content/60 mt-0.5">车辆 · Model Y</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs font-bold text-base-content font-mono">¥180,000</p>
+                                <p class="text-[10px] text-trend-down font-bold">-0.56%</p>
+                            </div>
+                            <span class="material-symbols-outlined text-base-content/40 text-sm group-hover:text-base-content/60">chevron_right</span>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- 近期记账 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-base-content">近期记账</h3>
+                        <a href="#" class="text-xs font-bold text-brand-purple hover:underline">查看全部</a>
+                    </div>
+                    <div class="space-y-4 flex-1 flex flex-col justify-center">
+
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <!-- DaisyUI avatar placeholder -->
+                                <div class="avatar placeholder">
+                                    <div class="bg-rose-50 text-rose-500 rounded-full w-9">
+                                        <span class="material-symbols-outlined text-lg">shopping_cart</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-base-content">超市购物</h4>
+                                    <p class="text-[10px] text-base-content/60">12月25日 · 华润万家</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold text-trend-down font-mono">-¥150.00</span>
+                        </div>
+
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <div class="avatar placeholder">
+                                    <div class="bg-emerald-50 text-emerald-500 rounded-full w-9">
+                                        <span class="material-symbols-outlined text-lg">payments</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-base-content">工资收入</h4>
+                                    <p class="text-[10px] text-base-content/60">12月24日 · 公司转账</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold text-trend-up font-mono">+¥15,000.00</span>
+                        </div>
+
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <div class="avatar placeholder">
+                                    <div class="bg-blue-50 text-blue-500 rounded-full w-9">
+                                        <span class="material-symbols-outlined text-lg">directions_bus</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-base-content">交通出行</h4>
+                                    <p class="text-[10px] text-base-content/60">12月23日 · 地铁充值</p>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold text-base-content font-mono">-¥30.00</span>
+                        </div>
+
+                    </div>
+                    <!-- divider -->
+                    <div class="divider my-1 opacity-50"></div>
+                    <button class="btn btn-ghost btn-xs w-full text-base-content/60 hover:text-base-content font-semibold">查看更多流水</button>
+                </div>
+            </div>
+
+            <!-- 财务日历 -->
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-body p-5 flex flex-col justify-between">
+
+                    <!-- 月份导航 -->
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center gap-1 text-xs font-bold text-base-content">
+                            <button class="btn btn-ghost btn-xs btn-circle hover:text-brand-purple p-0 min-h-0 h-auto w-auto">
+                                <span class="material-symbols-outlined text-sm">chevron_left</span>
+                            </button>
+                            <span>2024年12月</span>
+                            <button class="btn btn-ghost btn-xs btn-circle hover:text-brand-purple p-0 min-h-0 h-auto w-auto">
+                                <span class="material-symbols-outlined text-sm">chevron_right</span>
+                            </button>
+                        </div>
+                        <button class="btn btn-xs bg-base-200 text-brand-purple border-0 font-bold min-h-0 h-6 px-2">今天</button>
+                    </div>
+
+                    <!-- 月历 + 右侧待办 -->
+                    <div class="grid grid-cols-12 gap-2 mt-2 flex-1 items-center">
+                        <!-- 日历格子 -->
+                        <div class="col-span-7 border-r border-base-200 pr-2">
+                            <div class="grid grid-cols-7 text-[10px] font-bold text-base-content/60 text-center mb-1">
+                                <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+                            </div>
+                            <div class="grid grid-cols-7 gap-y-1 text-center font-medium text-gray-600 calendar-grid">
+                                <span class="text-base-content/40">1</span><span class="text-base-content/40">2</span><span class="text-base-content/40">3</span><span class="text-base-content/40">4</span><span class="text-base-content/40">5</span><span class="text-base-content/40">6</span><span>7</span>
+                                <span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span>
+                                <span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span>
+                                <span>22</span><span>23</span><span class="bg-brand-purple text-white font-bold">24</span><span>25</span><span>26</span><span>27</span><span>28</span>
+                                <span>29</span><span>30</span><span>31</span><span class="text-base-content/40">1</span><span class="text-base-content/40">2</span><span class="text-base-content/40">3</span><span class="text-base-content/40">4</span>
+                            </div>
+                        </div>
+
+                        <!-- 日程待办：DaisyUI badge 圆点 -->
+                        <div class="col-span-5 pl-1 space-y-2.5">
+                            <div class="text-left">
+                                <div class="flex items-center gap-1.5 text-[10px] font-bold text-base-content">
+                                    <span class="badge badge-xs badge-success"></span>工资发放日
+                                </div>
+                                <p class="text-[9px] text-base-content/60 pl-3">12月25日 09:00</p>
+                                <p class="text-[10px] text-trend-up font-mono font-bold pl-3">+¥15,000</p>
+                            </div>
+                            <div class="text-left">
+                                <div class="flex items-center gap-1.5 text-[10px] font-bold text-base-content">
+                                    <span class="badge badge-xs badge-warning"></span>信用卡还款
+                                </div>
+                                <p class="text-[9px] text-base-content/60 pl-3">12月26日 10:00</p>
+                                <p class="text-[10px] text-trend-down font-mono font-bold pl-3">-¥3,200</p>
+                            </div>
+                            <div class="text-left">
+                                <div class="flex items-center gap-1.5 text-[10px] font-bold text-base-content">
+                                    <span class="badge badge-xs badge-error"></span>房贷扣款日
+                                </div>
+                                <p class="text-[9px] text-base-content/60 pl-3">12月28日 10:00</p>
+                                <p class="text-[10px] text-trend-down font-mono font-bold pl-3">-¥8,800</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-ghost btn-xs w-full text-base-content/60 hover:text-brand-purple font-bold mt-2">查看全部事项</button>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+</div>
+
+<!-- 4. 图表渲染脚本 -->
+<script>
+    const ctxMain = document.getElementById('mainTrendChart').getContext('2d');
+    const gradientMain = ctxMain.createLinearGradient(0, 0, 0, 160);
+    gradientMain.addColorStop(0, 'rgba(5, 205, 153, 0.15)');
+    gradientMain.addColorStop(1, 'rgba(5, 205, 153, 0.0)');
+
+    new Chart(ctxMain, {
+        type: 'line',
+        data: {
+            labels: ['09:30', '10:30', '11:30', '13:00', '14:00', '15:00'],
+            datasets: [{
+                data: [2000, 4100, 3200, 7800, 11500, 9200],
+                borderColor: '#05CD99',
+                borderWidth: 2.5,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                tension: 0.4,
+                fill: true,
+                backgroundColor: gradientMain
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#A3AED0', font: { size: 10 } } },
+                y: { position: 'right', min: -5000, max: 15000, ticks: { stepSize: 5000, color: '#A3AED0', font: { size: 10 } }, grid: { color: '#F4F7FE' } }
+            }
+        }
+    });
+
+    function createSparkline(elementId, color, dataArr) {
+        new Chart(document.getElementById(elementId), {
+            type: 'line',
+            data: {
+                labels: new Array(dataArr.length).fill(''),
+                datasets: [{ data: dataArr, borderColor: color, borderWidth: 1.5, pointRadius: 0, tension: 0.3, fill: false }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                scales: { x: { display: false }, y: { display: false } }
+            }
+        });
+    }
+    createSparkline('sparkline1', '#05CD99', [10, 15, 8, 12, 22, 18, 25]);
+    createSparkline('sparkline2', '#EE5D50', [20, 18, 12, 14, 10, 11, 8]);
+    createSparkline('sparkline3', '#05CD99', [5, 12, 8, 15, 12, 19, 22]);
+    createSparkline('sparkline4', '#05CD99', [15, 13, 17, 14, 19, 16, 20]);
+
+    function setTheme(t) { document.documentElement.setAttribute('data-theme', t); }
+
+    // ── 侧栏折叠 ──
+    var sidebarCollapsed = false;
+    document.getElementById('toggleSidebar').addEventListener('click', function() {
+        sidebarCollapsed = !sidebarCollapsed;
+        var sb = document.getElementById('sidebar');
+        var mc = document.getElementById('mainContent');
+        var menuTexts = document.querySelectorAll('.menu-text');
+        if (sidebarCollapsed) {
+            sb.classList.add('collapsed');
+            sb.style.width = '64px';
+            mc.style.paddingLeft = '64px';
+            menuTexts.forEach(function(e) { e.style.display = 'none'; });
+            this.querySelector('.material-symbols-outlined').textContent = 'menu';
+        } else {
+            sb.classList.remove('collapsed');
+            sb.style.width = '260px';
+            mc.style.paddingLeft = '260px';
+            menuTexts.forEach(function(e) { e.style.display = ''; });
+            this.querySelector('.material-symbols-outlined').textContent = 'menu_open';
+        }
+    });
+</script>
+
+</body>
+</html>

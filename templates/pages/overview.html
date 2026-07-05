@@ -1,0 +1,204 @@
+{% extends "layout.html" %}
+{% block title %}总览 | 资产管理平台{% endblock %}
+{% block extra_css %}
+<style>.custom-scrollbar::-webkit-scrollbar{width:3px}.custom-scrollbar::-webkit-scrollbar-thumb{background:hsl(var(--b3)/1);border-radius:10px}</style>
+{% endblock %}
+
+{% block content %}
+<!-- ── 第一行：4 项指标卡 ── -->
+<div class="stats stats-vertical lg:stats-horizontal shadow w-full bg-base-100 border border-base-200 rounded-xl overflow-hidden">
+    <div class="stat"><div class="stat-figure text-blue-600 bg-base-200 rounded-full w-10 h-10 flex items-center justify-center"><span class="material-symbols-outlined text-xl">account_balance</span></div><div class="stat-title text-xs">总资产</div><div class="stat-value text-2xl"><span id="ovTotal" class="num-ani">--</span></div><div class="stat-desc text-xs"><span class="material-symbols-outlined text-sm text-trend-up align-middle">arrow_drop_up</span><span id="ovTotalDetail" class="text-base-content/60 ml-0.5">加载中...</span></div></div>
+    <div class="stat"><div class="stat-figure text-rose-500 bg-rose-50 rounded-full w-10 h-10 flex items-center justify-center"><span class="material-symbols-outlined text-xl">credit_card</span></div><div class="stat-title text-xs">总负债</div><div class="stat-value text-2xl"><span id="ovLiab" class="num-ani">--</span></div><div class="stat-desc text-xs"><span class="material-symbols-outlined text-sm text-trend-down align-middle">arrow_drop_up</span><span id="ovLiabDetail" class="text-base-content/60 ml-0.5">加载中...</span></div></div>
+    <div class="stat"><div class="stat-figure text-emerald-500 bg-emerald-50 rounded-full w-10 h-10 flex items-center justify-center"><span class="material-symbols-outlined text-xl">security</span></div><div class="stat-title text-xs">净资产</div><div class="stat-value text-2xl"><span id="ovNet" class="num-ani">--</span></div><div class="stat-desc text-xs"><span class="material-symbols-outlined text-sm text-trend-up align-middle">arrow_drop_up</span><span id="ovNetDetail" class="text-base-content/60 ml-0.5">加载中...</span></div></div>
+    <div class="stat"><div class="stat-figure text-blue-500 bg-blue-50 rounded-full w-10 h-10 flex items-center justify-center"><span class="material-symbols-outlined text-xl">trending_up</span></div><div class="stat-title text-xs">股票持仓</div><div class="stat-value text-2xl"><span id="ovCash" class="num-ani">--</span></div><div class="stat-desc text-xs"><span class="material-symbols-outlined text-sm text-trend-up align-middle">arrow_drop_up</span><span id="ovCashDetail" class="text-base-content/60 ml-0.5">加载中...</span></div></div>
+</div>
+
+<!-- ── 第二行：收支概况 + 资产分布 ── -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="card bg-base-100 shadow-sm border border-base-200 lg:col-span-2"><div class="card-body p-6 flex flex-col justify-between"><div><div class="flex justify-between items-start"><div><div class="text-xs text-base-content/60 font-medium">本月收支概况</div><p id="ovMonthLabel" class="text-[11px] text-base-content/60 mt-0.5">加载中...</p></div></div><div class="flex items-baseline gap-4 mt-3 flex-wrap"><h4 class="text-xl font-black text-trend-up font-mono"><span id="ovMonthIncome">--</span></h4><span class="text-xs text-base-content/40">收入</span><h4 class="text-xl font-black text-trend-down font-mono"><span id="ovMonthExpense">--</span></h4><span class="text-xs text-base-content/40">支出</span><h4 class="text-xl font-black text-base-content font-mono"><span id="ovMonthBalance">--</span></h4><span class="text-xs text-base-content/40">结余</span></div></div><div class="h-44 mt-4 relative"><canvas id="mainTrendChart"></canvas></div></div></div>
+    <div class="card bg-base-100 shadow-sm border border-base-200"><div class="card-body p-6"><h3 class="text-sm font-bold text-base-content mb-4">资产分布</h3><div id="assetDistList" class="flex-1 flex flex-col justify-between space-y-3"><div class="text-xs text-base-content/40 text-center py-6">加载中...</div></div></div></div>
+</div>
+
+<!-- ── 第三行：独立卡片块 ── -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-5 flex-1">
+    <!-- 资产档案 -->
+    <div class="card-assets card bg-base-100 shadow-sm border border-base-200 h-full flex flex-col"><div class="card-body p-5 flex-1 flex flex-col"><div class="flex justify-between items-center mb-3"><h3 class="text-sm font-bold text-base-content">资产档案</h3><a href="/assets" class="text-xs font-bold text-brand-purple">查看全部</a></div><div id="ovAssetList" class="space-y-0 flex-1"><div class="text-xs text-base-content/40 text-center py-6">加载中...</div></div></div></div>
+    <!-- 近期记账 -->
+    <div class="card-ledger card bg-base-100 shadow-sm border border-base-200 h-full flex flex-col"><div class="card-body p-5 flex-1 flex flex-col"><div class="flex justify-between items-center mb-3"><h3 class="text-sm font-bold text-base-content">近期记账</h3><a href="/ledger" class="text-xs font-bold text-brand-purple">查看全部</a></div><div id="ovTxList" class="space-y-0 flex-1"><div class="text-xs text-base-content/40 text-center py-6">加载中...</div></div><div class="divider my-1 opacity-50"></div><button class="btn btn-ghost btn-xs w-full text-base-content/50 hover:text-base-content font-semibold" onclick="location.href='/ledger'">查看更多流水</button></div></div>
+    <!-- 财务日历 -->
+    <div class="card-calendar card bg-base-100 shadow-sm border border-base-200 h-full flex flex-col"><div class="card-body p-3 flex-1 flex flex-col">
+        <div class="flex justify-between items-center mb-1.5">
+            <h3 class="text-sm font-bold text-base-content">财务日历</h3>
+            <div class="flex items-center gap-1 text-xs font-bold">
+                <button class="btn btn-ghost btn-xs btn-square p-0 h-auto text-base-content/40 hover:text-base-content" onclick="calNav(-1)"><span class="material-symbols-outlined" style="font-size:14px">chevron_left</span></button>
+                <span id="calTitle" class="w-20 text-center">----</span>
+                <button class="btn btn-ghost btn-xs btn-square p-0 h-auto text-base-content/40 hover:text-base-content" onclick="calNav(1)"><span class="material-symbols-outlined" style="font-size:14px">chevron_right</span></button>
+            </div>
+        </div>
+        <div class="flex-1 flex flex-col min-h-0">
+            <table class="w-full text-center text-xs"><thead><tr class="text-base-content/40 font-medium border-b border-base-200"><th class="pb-1">日</th><th class="pb-1">一</th><th class="pb-1">二</th><th class="pb-1">三</th><th class="pb-1">四</th><th class="pb-1">五</th><th class="pb-1">六</th></tr></thead><tbody id="calBody"></tbody></table>
+        </div>
+        <div id="calEvents" class="space-y-0.5 pt-1.5 mt-1.5 border-t border-base-200 max-h-[90px] overflow-y-auto custom-scrollbar"></div>
+    </div></div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+function fmt(n){return (n||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtShort(n){if(Math.abs(n)>=100000000)return (n/100000000).toFixed(2)+'亿';if(Math.abs(n)>=10000)return (n/10000).toFixed(2)+'万';return n.toFixed(2)}
+
+function loadOverview(){
+    // ── 净资产数据 ──
+    fetch('/api/networth/1').then(function(r){return r.json()}).then(function(d){
+        var ta=d.total_assets||0,tl=d.total_liabilities||0,nw=d.net_worth||0,sv=d.stocks_value||0;
+        document.getElementById('ovTotal').textContent='¥'+fmtShort(ta);
+        document.getElementById('ovLiab').textContent='¥'+fmtShort(tl);
+        document.getElementById('ovNet').textContent='¥'+fmtShort(nw);
+        document.getElementById('ovCash').textContent='¥'+fmtShort(sv);
+        document.getElementById('ovTotalDetail').textContent='股票 ¥'+fmtShort(sv)+' · 房产 ¥'+fmtShort(d.properties_value)+' · 车辆 ¥'+fmtShort(d.vehicles_value);
+        document.getElementById('ovLiabDetail').textContent='固定资产贷款余额';
+        document.getElementById('ovNetDetail').textContent='净资产 = 总资产 - 负债';
+        document.getElementById('ovCashDetail').textContent='持仓市值';
+    });
+
+    // ── 本月交易 ──
+    var now=new Date(),y=now.getFullYear(),m=now.getMonth()+1;
+    fetch('/api/transactions?user_id=1&year='+y+'&month='+m).then(function(r){return r.json()}).then(function(txs){
+        var inc=0,exp=0;
+        txs.forEach(function(t){if(t.tx_type==='income')inc+=t.amount;else exp+=t.amount});
+        var bal=inc-exp;
+        document.getElementById('ovMonthLabel').textContent=y+'年'+m+'月';
+        document.getElementById('ovMonthIncome').textContent='+¥'+fmtShort(inc);
+        document.getElementById('ovMonthExpense').textContent='-¥'+fmtShort(exp);
+        document.getElementById('ovMonthBalance').textContent=bal>=0?'+¥'+fmtShort(bal):'-¥'+fmtShort(Math.abs(bal));
+
+        // 近期记账（显示最新5条）
+        var html='';
+        var icons={income:'payments',expense:'shopping_cart'};
+        var colors={income:'bg-emerald-50 text-emerald-500',expense:'bg-rose-50 text-rose-500'};
+        var signs={income:'text-trend-up',expense:'text-trend-down'};
+        var prefixes={income:'+',expense:'-'};
+        txs.slice(0,5).forEach(function(t){
+            var d=t.tx_date.slice(5);
+            html+='<div class="flex justify-between items-center py-1"><div class="flex items-center gap-3"><div class="avatar placeholder"><div class="'+colors[t.tx_type]+' rounded-full w-9"><span class="material-symbols-outlined text-lg">'+icons[t.tx_type]+'</span></div></div><div><h4 class="text-xs font-bold truncate max-w-[100px]">'+t.category+'</h4><p class="text-[10px] text-base-content/50">'+d+'</p></div></div><span class="text-xs font-bold '+signs[t.tx_type]+' font-mono">'+prefixes[t.tx_type]+'¥'+fmt(t.amount)+'</span></div>';
+        });
+        document.getElementById('ovTxList').innerHTML=html||'<div class="text-xs text-base-content/40 text-center py-6">本月无流水</div>';
+    });
+
+    // ── 资产档案 ──
+    fetch('/api/properties').then(function(r){return r.json()}).then(function(j){
+        var props=j.data||[];
+        fetch('/api/vehicles').then(function(r){return r.json()}).then(function(j2){
+            var vehs=j2.data||[];
+            var html='';
+            props.slice(0,3).forEach(function(p){
+                html+='<div class="flex items-center gap-3 p-2 hover:bg-base-200/50 rounded-xl"><div class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-500 shrink-0"><span class="material-symbols-outlined text-lg">domain</span></div><div class="flex-1 min-w-0"><h4 class="text-xs font-bold truncate">'+p.name+'</h4><p class="text-[10px] text-base-content/50 truncate">房产</p></div><div class="text-right shrink-0"><p class="text-xs font-bold">¥'+fmtShort(p.current_value||0)+'</p></div></div>';
+            });
+            vehs.slice(0,2).forEach(function(v){
+                html+='<div class="flex items-center gap-3 p-2 hover:bg-base-200/50 rounded-xl"><div class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-500 shrink-0"><span class="material-symbols-outlined text-lg">directions_car</span></div><div class="flex-1 min-w-0"><h4 class="text-xs font-bold truncate">'+v.name+'</h4><p class="text-[10px] text-base-content/50 truncate">车辆</p></div><div class="text-right shrink-0"><p class="text-xs font-bold">¥'+fmtShort(v.current_value||0)+'</p></div></div>';
+            });
+            document.getElementById('ovAssetList').innerHTML=html||'<div class="text-xs text-base-content/40 text-center py-6">暂无资产</div>';
+        });
+    });
+
+    // ── 资产分布（右侧小卡片） ──
+    fetch('/api/networth/1').then(function(r){return r.json()}).then(function(d){
+        var items=[
+            {label:'股票',val:d.stocks_value,color:'bg-blue-500',icon:'trending_up'},
+            {label:'房产',val:d.properties_value,color:'bg-indigo-500',icon:'domain'},
+            {label:'车辆',val:d.vehicles_value,color:'bg-emerald-500',icon:'directions_car'},
+            {label:'收藏品',val:d.collectibles_value,color:'bg-amber-500',icon:'stadia_controller'},
+        ];
+        var total=d.total_assets||1;
+        var html='<div class="grid grid-cols-12 items-center text-[11px] text-base-content/60 font-medium border-b border-base-200 pb-1"><div class="col-span-5">类别</div><div class="col-span-3 text-right">金额</div><div class="col-span-4 text-right">占比</div></div>';
+        var progColors=['progress-info','progress-primary','progress-success','progress-warning'];
+        items.forEach(function(item,i){
+            if(!item.val)return;
+            var pct=(item.val/total*100).toFixed(1);
+            html+='<div class="grid grid-cols-12 items-center py-1.5"><div class="col-span-5 flex items-center gap-1.5"><div class="w-2 h-2 rounded-full '+item.color+' shrink-0"></div><span class="text-xs font-medium truncate">'+item.label+'</span></div><div class="col-span-3 text-right font-mono text-xs font-bold">¥'+fmtShort(item.val)+'</div><div class="col-span-4 text-right flex items-center justify-end gap-1"><progress class="progress '+progColors[i]+' w-14 h-2" value="'+pct+'" max="100"></progress><span class="text-[10px] text-base-content/40 w-8 text-right">'+pct+'%</span></div></div>';
+        });
+        document.getElementById('assetDistList').innerHTML=html||'<div class="text-xs text-base-content/40 text-center py-6">无数据</div>';
+    });
+}
+
+// ── 财务日历（重要事项标注） ──
+var calYear=2026,calMonth=6;
+var calRecurringEvts=[
+    {day:5, label:'工资发放日', amount:'+¥15,000', type:'up', icon:'payments'},
+    {day:10, label:'信用卡还款', amount:'-¥3,200', type:'down', icon:'credit_card'},
+    {day:15, label:'房贷扣款', amount:'-¥8,500', type:'down', icon:'home'},
+    {day:20, label:'基金分红', amount:'+¥2,100', type:'up', icon:'redeem'},
+    {day:25, label:'投资收益', amount:'+¥8,200', type:'up', icon:'trending_up'},
+];
+
+function buildCalEvts(){
+    calEvts={};
+    calRecurringEvts.forEach(function(e){
+        var ds=calYear+'-'+String(calMonth).padStart(2,'0')+'-'+String(e.day).padStart(2,'0');
+        calEvts[ds]=e;
+    });
+}
+
+function renderCal(){
+    buildCalEvts();
+    var d=new Date(calYear,calMonth-1,1),m=calMonth,y=calYear;
+    document.getElementById('calTitle').textContent=y+'年'+m+'月';
+    var fd=d.getDay(),days=new Date(y,m,0).getDate(),td=new Date();
+    var today=td.getFullYear()+'-'+String(td.getMonth()+1).padStart(2,'0')+'-'+String(td.getDate()).padStart(2,'0');
+    var rows=[],cells=[];
+    for(var i=0;i<fd;i++)cells.push('<td></td>');
+    for(var day=1;day<=days;day++){
+        var ds=y+'-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+        var has=calEvts[ds],isToday=ds===today;
+        var cls='pt-1.5 pb-0.5 rounded-full transition-colors text-xs '+(isToday?' bg-primary text-primary-content font-bold ':' hover:bg-base-200 cursor-pointer ');
+        if(has)cls+=' font-semibold';
+        cells.push('<td class="text-center align-top"><div class="'+cls+'">'+day+(has?'<div class="material-symbols-outlined text-[10px] leading-none mt-0.5 '+(has.type==='up'?'text-trend-up':'text-trend-down')+'">'+has.icon+'</div>':'<div class="text-[6px] leading-none mt-1"> </div>')+'</div></td>');
+        if(cells.length%7==0){rows.push('<tr>'+cells.join('')+'</tr>');cells=[];}
+    }
+    if(cells.length){while(cells.length<7)cells.push('<td></td>');rows.push('<tr>'+cells.join('')+'</tr>');}
+    document.getElementById('calBody').innerHTML=rows.join('');
+
+    var keys=Object.keys(calEvts).sort();
+    var evtHtml='',cnt=0;
+    keys.forEach(function(k){
+        if(k.indexOf(y+'-'+String(m).padStart(2,'0'))!==0)return;
+        cnt++;
+        var e=calEvts[k],day=parseInt(k.slice(-2));
+        evtHtml+='<div class="flex items-center justify-between py-0.5 px-1 hover:bg-base-200/50 rounded"><div class="flex items-center gap-1.5 min-w-0"><span class="material-symbols-outlined text-[11px] shrink-0 '+(e.type==='up'?'text-trend-up':'text-trend-down')+'">'+e.icon+'</span><span class="text-[10px] truncate">'+day+'日 '+e.label+'</span></div><span class="text-[10px] font-bold font-mono shrink-0 '+(e.type==='up'?'text-trend-up':'text-trend-down')+'">'+e.amount+'</span></div>';
+    });
+    document.getElementById('calEvents').innerHTML=evtHtml||'<div class="text-center text-[11px] text-base-content/20 py-6">本月无重要事项</div>';
+}
+function calNav(d){calMonth+=d;if(calMonth>12){calMonth=1;calYear++}else if(calMonth<1){calMonth=12;calYear--}renderCal();}
+
+// ── Chart.js 收支柱状图 ──
+var chartInstance=null;
+function loadChart(txs){
+    if(chartInstance){chartInstance.destroy();chartInstance=null}
+    var days={},cats=[];
+    txs.forEach(function(t){
+        var d=t.tx_date.slice(8);
+        if(!days[d]){days[d]={inc:0,exp:0};cats.push(d)}
+        if(t.tx_type==='income')days[d].inc+=t.amount;
+        else days[d].exp+=t.amount;
+    });
+    cats.sort();
+    var ctx=document.getElementById('mainTrendChart').getContext('2d');
+    var grad=ctx.createLinearGradient(0,0,0,160);
+    grad.addColorStop(0,'rgba(5,205,153,0.15)');grad.addColorStop(1,'rgba(5,205,153,0.0)');
+    chartInstance=new Chart(ctx,{type:'bar',data:{labels:cats,
+        datasets:[
+            {label:'收入',data:cats.map(function(d){return days[d].inc}),backgroundColor:'rgba(5,205,153,0.6)',borderColor:'#05CD99',borderWidth:1,borderRadius:4},
+            {label:'支出',data:cats.map(function(d){return -days[d].exp}),backgroundColor:'rgba(238,93,80,0.6)',borderColor:'#EE5D50',borderWidth:1,borderRadius:4}
+        ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#A3AED0',font:{size:9},maxTicksLimit:10}},y:{position:'right',ticks:{color:'#A3AED0',font:{size:9}},grid:{color:'#F4F7FE'}}}}});
+}
+
+// ── 初始化 ──
+var now=new Date(),y=now.getFullYear(),m=now.getMonth()+1;
+calYear=y;calMonth=m;
+renderCal();
+fetch('/api/transactions?user_id=1&year='+y+'&month='+m).then(function(r){return r.json()}).then(function(txs){
+    loadChart(txs);
+});
+loadOverview();
+{% endblock %}
